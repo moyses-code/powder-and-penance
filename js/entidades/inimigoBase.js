@@ -16,9 +16,12 @@ import {
 } from '../configuracao.js';
 import { moverComColisao } from '../mapa.js';
 import { Essencia } from './essencias.js';
+import { Queda } from './quedas.js';
 
 export const FORCA_DO_EMPURRAO = 55;
 const DURACAO_DO_PISCAR = 0.08;
+export const DURACAO_DO_TRANCO = 0.18; // quanto o corpo leva para se firmar depois de um golpe
+export const DURACAO_DO_GOLPE = 0.4;
 const TODOS_OS_INIMIGOS = { ...INIMIGOS, ...INIMIGOS_AVANCADOS, ...INVOCADOS };
 
 /** O que um inimigo pode estar fazendo. Penitentes só perseguem. */
@@ -72,6 +75,15 @@ export class Inimigo {
 
     this.acao = ACAO.PERSEGUIR;
     this.tempoDaAcao = 0; // quanto falta para a ação atual acabar
+
+    // Só visual: o renderizador escolhe o quadro da animação a partir daqui.
+    this.idade = Math.random() * 2; // começa sorteada, para o grupo não respirar em coro
+    this.estaAndando = false;
+    this.distanciaAndada = 0;
+    this.tempoDoTranco = 0; // sentindo um golpe
+    this.trancoParaTras = true;
+    this.tempoDoGolpe = 0; // golpeando o jogador ao encostar
+    this.anguloDoGolpe = 0;
   }
 
   atualizar(dt, jogo) {
@@ -81,12 +93,16 @@ export class Inimigo {
     this.tempoLento = Math.max(0, this.tempoLento - dt);
 
     this.aplicarEmpurrao(dt);
+    this.tempoDoTranco = Math.max(0, this.tempoDoTranco - dt);
+    this.estaAndando = false; // andar() muda para verdadeiro
     if (this.estaDerrubado()) return;
 
     // Para quem está lento o tempo passa mais devagar. Assim tudo que ele faz
     // demora mais: andar, preparar o ataque e investir.
     const dtDaAcao = this.tempoLento > 0 ? dt * this.ritmo : dt;
     this.tempoDaAcao = Math.max(0, this.tempoDaAcao - dtDaAcao);
+    this.tempoDoGolpe = Math.max(0, this.tempoDoGolpe - dtDaAcao);
+    this.idade += dtDaAcao;
     this.agir(dtDaAcao, jogo);
     this.ferirAoEncostar(jogo);
   }
@@ -134,6 +150,8 @@ export class Inimigo {
   }
 
   andar(direcao, velocidade, dt) {
+    this.estaAndando = true;
+    this.distanciaAndada += velocidade * dt;
     this.deslocar(direcao.x * velocidade * dt, direcao.y * velocidade * dt);
   }
 
@@ -153,7 +171,14 @@ export class Inimigo {
     const { jogador } = jogo;
     if (this.distanciaAte(jogador) < this.raio + jogador.raio) {
       jogador.receberDano(this.dano, jogo);
+      if (this.tempoDoGolpe === 0) this.iniciarGolpe();
     }
+  }
+
+  /** Só visual. O dano do contato já foi dado. */
+  iniciarGolpe() {
+    this.tempoDoGolpe = DURACAO_DO_GOLPE;
+    this.anguloDoGolpe = this.angulo;
   }
 
   distanciaAte(ponto) {
@@ -170,6 +195,7 @@ export class Inimigo {
 
     this.vida -= quantidade * (this.tempoDeFervor > 0 ? FERVOR.multiplicadorDeDanoRecebido : 1);
     this.tempoPiscando = DURACAO_DO_PISCAR;
+    this.sentirTranco(anguloDoAtaque);
     this.empurrao.x = Math.cos(anguloDoAtaque) * forcaDoEmpurrao;
     this.empurrao.y = Math.sin(anguloDoAtaque) * forcaDoEmpurrao;
     jogo.soltarParticulas(this.x, this.y, '#d8cfb0', 3);
@@ -178,10 +204,17 @@ export class Inimigo {
     if (this.vida <= 0) this.morrer(jogo);
   }
 
+  /** Golpe de frente joga o corpo para trás; pelas costas, para a frente. */
+  sentirTranco(anguloDoAtaque) {
+    this.tempoDoTranco = DURACAO_DO_TRANCO;
+    this.trancoParaTras = Math.cos(anguloDoAtaque) * Math.cos(this.angulo) <= 0;
+  }
+
   morrer(jogo) {
     this.ativo = false;
     jogo.tocarSom('morteDeInimigo', { x: this.x });
     jogo.registrarMorte(this);
+    jogo.quedas.push(new Queda(this));
     if (this.experiencia > 0) {
       jogo.essencias.push(new Essencia(this.x, this.y, this.experiencia));
     }

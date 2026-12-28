@@ -7,11 +7,14 @@
  *      ele já entra no sorteio das rodadas e no manual, então faça também 2 e 3
  *   2. comportamento: crie a classe e registre em CLASSES_POR_TIPO, neste
  *      arquivo, ou em CLASSES_AVANCADAS, em inimigosAvancados.js
- *   3. desenho: crie a função e registre em DESENHOS, em desenho/sprites.js, ou
- *      em DESENHOS_DOS_AVANCADOS, em desenho/inimigosAvancados.js. Sem o
- *      registro, o jogo não abre
- *   4. se quiser, arma e brilho dos olhos: ARMAS e OLHOS, em desenho/sprites.js,
- *      ou ARMAS_DOS_AVANCADOS e OLHOS_DOS_AVANCADOS
+ *   3. desenho: crie a função e registre em DESENHOS_DOS_AVANCADOS, em
+ *      desenho/inimigosAvancados.js. É o jeito simples e serve para qualquer
+ *      inimigo. Sem o registro, o jogo não abre
+ *   4. se quiser, arma e brilho dos olhos: ARMAS_DOS_AVANCADOS e
+ *      OLHOS_DOS_AVANCADOS, no mesmo arquivo
+ *   5. se quiser animações completas, como as destes três: copie um arquivo de
+ *      desenho/comuns/, registre em DESENHOS_ESCULPIDOS e OLHOS, em
+ *      desenho/sprites.js, e em ESCOLHAS, em desenho/comuns/animacoes.js
  */
 
 import { moverComColisao, temCaminhoLivre } from '../mapa.js';
@@ -72,6 +75,7 @@ class Lanceiro extends Inimigo {
     const inicio = { x: this.x, y: this.y };
     const direcao = { x: Math.cos(this.angulo), y: Math.sin(this.angulo) };
     this.andar(direcao, this.dados.velocidadeDaInvestida, dt);
+    jogo.soltarPoeira(this.x - direcao.x * 4, this.y + 6);
 
     // Se andou bem menos do que deveria, é porque a parede segurou.
     const avancoEsperado = this.dados.velocidadeDaInvestida * dt;

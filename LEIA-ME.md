@@ -47,6 +47,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/sistemas/preferencias.js` | Escolhas da tela de configurações |
 | `js/sistemas/cargaDaHabilidade.js` | A barra que enche com os inimigos derrotados |
 | `js/entidades/zonas.js` | Brasas e ondas de choque no chão |
+| `js/entidades/quedas.js` | O tempo da animação de morte |
 | `js/entidades/` (demais) | Jogador, projéteis, essências e partículas |
 | `js/sistemas/` | Rodadas, porta, melhorias e recorde |
 | `js/som/efeitos.js` | A receita de cada som: armas, poderes, inimigos e menus |
@@ -56,7 +57,12 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/som/` (demais) | Peças dos sons, instrumentos, melodia e mesa de som |
 | `js/desenho/renderizador.js` | Desenha a partida a cada quadro, inclusive a porta e os avisos de ataque |
 | `js/desenho/personagens.js` | O desenho das 5 classes do jogador e das armas delas |
-| `js/desenho/sprites.js` | O desenho do Penitente, do Lanceiro e do Besteiro, e a montagem de todos os personagens |
+| `js/desenho/sprites.js` | A montagem de todos os personagens em imagens |
+| `js/desenho/comuns/` | O desenho e as poses do Penitente, do Lanceiro e do Besteiro, um arquivo para cada |
+| `js/desenho/comuns/animacoes.js` | Que animação e que quadro mostrar em cada momento |
+| `js/desenho/comuns/armasDosComuns.js` | A lança e a besta |
+| `js/desenho/escultor.js` | Monta um personagem peça por peça, com volume, textura e movimento |
+| `js/desenho/materiais.js` | Cores e texturas: osso, trapo, aço, malha, penas |
 | `js/desenho/inimigosAvancados.js` | O desenho dos 6 inimigos avançados e do Zumbi |
 | `js/desenho/habilidades.js` | O visual das habilidades |
 | `js/desenho/cenario.js` | Chão, paredes e fachada de cada mapa |
@@ -79,7 +85,7 @@ regras e em `desenho/`, o visual.
 6. `entidades/inimigoBase.js` e `entidades/inimigos.js`
 7. `entidades/inimigosAvancados.js`
 8. `sistemas/rodadas.js`
-9. `desenho/pincel.js` e depois `desenharPenitente`, em `desenho/sprites.js`
+9. `desenho/materiais.js`, `desenho/escultor.js` e depois `desenho/comuns/penitente.js`
 10. `desenho/renderizador.js`, começando pela função `desenhar`
 11. `som/efeitos.js` e `som/sonoplastia.js`
 
@@ -90,6 +96,8 @@ regras e em `desenho/`, o visual.
 - Em `configuracao.js`, mude `vidaDeAviso`, em `ALERTA_DE_VIDA`, e veja as bordas vermelhas mais cedo ou mais tarde.
 - Em `mapas.js`, troque alguns pontos por `P` para criar pilares.
 - Em `classes.js`, mude `mortesParaCarregar` da Mage para 3 e use o Buraco Negro à vontade.
+- Em `desenho/materiais.js`, mude a `quantidade` de ferrugem do `aco` para 0.5 e veja o Lanceiro.
+- Em `desenho/comuns/penitente.js`, mude os números de `golpear` e veja outro golpe.
 - Em `som/efeitos.js`, mude os números de `classic` e ouça outro tiro.
 - Em `som/temas.js`, troque o `solista` do claustro por `flauta`.
 - Em `sistemas/melhorias.js`, copie um item da lista e invente uma melhoria.

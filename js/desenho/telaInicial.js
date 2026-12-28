@@ -16,7 +16,7 @@ import {
   pintar,
   tracarArcoGotico,
 } from './pincel.js';
-import { ARMAS, OLHOS, SPRITES } from './sprites.js';
+import { ARMAS, SPRITES } from './sprites.js';
 
 const LARGURA = 480;
 const ALTURA = 270;
@@ -60,10 +60,14 @@ export class TelaInicial {
 
   desenharVigia({ tipo, x, y }, tempo, indice) {
     const { contexto } = this;
-    const respiracao = Math.round(Math.sin(tempo * 1.6 + indice * 2) * 0.6);
-    const imagem = SPRITES[tipo].normal[0];
+    const QUADROS_POR_SEGUNDO = 4;
+    const { normal: quadros, olhos: olhosPorQuadro } = SPRITES[tipo];
+    // O índice desencontra a respiração dos três.
+    const quadro = Math.floor(tempo * QUADROS_POR_SEGUNDO + indice * 2) % quadros.length;
+    const imagem = quadros[quadro];
     const esquerda = x - imagem.width / 2;
-    const topo = y - imagem.height + respiracao;
+    const topo = y - imagem.height;
+    const alturaDaMao = y - 24;
 
     // Espelhados, para olharem na direção do menu.
     contexto.save();
@@ -73,16 +77,16 @@ export class TelaInicial {
     const arma = ARMAS[tipo];
     if (arma && tipo === 'lanceiro') {
       contexto.save();
-      contexto.translate(x + 15, topo + 30);
+      contexto.translate(x + 2, alturaDaMao + 4);
       contexto.rotate(-Math.PI / 2.15); // lança em pé
       contexto.drawImage(arma.imagem, -arma.cabo.x, -arma.cabo.y);
       contexto.restore();
     }
     contexto.drawImage(imagem, esquerda, topo);
     if (arma && tipo === 'besteiro') {
-      contexto.drawImage(arma.imagem, x + 2, topo + 17);
+      contexto.drawImage(arma.imagem, x - arma.cabo.x + 2, alturaDaMao + 4 - arma.cabo.y);
     }
-    const olhos = OLHOS[tipo];
+    const olhos = olhosPorQuadro[quadro];
     const pulsacao = 0.65 + Math.sin(tempo * 2.4 + indice) * 0.2;
     desenharBrilho(contexto, '#ff8a3c', esquerda + olhos.x, topo + olhos.y, 13, pulsacao);
     contexto.restore();

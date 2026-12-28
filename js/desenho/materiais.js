@@ -1,0 +1,108 @@
+/**
+ * MATERIAIS: do que cada peça de um inimigo é feita.
+ *
+ * Um material tem 5 tons, do mais escuro ao mais claro, e uma textura. As
+ * sombras puxam para o frio e as luzes, para o quente: é isso que dá volume ao
+ * pixel art. Só clarear e escurecer a mesma cor deixa tudo com cara de plástico.
+ *
+ * Quem usa estes dados é o Escultor (escultor.js).
+ */
+
+/** Número fixo de 0 a 1 para cada pixel. Parece sorteado, mas nunca muda. */
+export function sortearPorPixel(x, y) {
+  const valor = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return valor - Math.floor(valor);
+}
+
+/* ==================== TEXTURAS ==================== */
+
+/**
+ * Uma textura recebe um pixel e responde quantos tons ele sobe ou desce:
+ * 0 não muda, -1 é um tom mais escuro e +1, um tom mais claro.
+ */
+const TEXTURAS = {
+  /** Pano grosso: fios na diagonal e alguns puídos. */
+  trama(x, y) {
+    const fio = (x + y * 2) % 5 === 0 ? -0.5 : 0;
+    const puido = sortearPorPixel(x, y) > 0.9 ? 0.7 : 0;
+    return fio + puido;
+  },
+
+  /** Osso: quase liso, com furinhos. */
+  poros: (x, y) => (sortearPorPixel(x, y) > 0.9 ? -1 : 0),
+
+  /** Placa de metal: riscos claros e amassados escuros. */
+  riscos(x, y) {
+    const sorteio = sortearPorPixel(Math.floor((x + y) / 2), y);
+    if (sorteio > 0.92) return 0.8;
+    return sorteio < 0.1 ? -0.7 : 0;
+  },
+
+  /** Cota de malha: anéis alternados. */
+  aneis: (x, y) => ((x + Math.floor(y / 2)) % 2 === 0 ? 0.55 : -0.55),
+
+  /** Madeira e couro: veios compridos. */
+  veios: (x, y) => (sortearPorPixel(Math.floor(x / 4), y) > 0.68 ? -0.7 : 0.1),
+};
+
+/* ==================== MATERIAIS ==================== */
+
+/** "manchas" é uma segunda cor que cobre parte da peça, como a ferrugem. */
+const FERRUGEM = ['#2c1613', '#4e271c', '#7a4128', '#a36238', '#c98c56'];
+
+export const MATERIAIS = {
+  osso: {
+    tons: ['#33292a', '#66553f', '#9c8a63', '#cbbb8e', '#f1e7c4'],
+    textura: TEXTURAS.poros,
+  },
+  trapo: {
+    tons: ['#1c161c', '#35292d', '#523f3d', '#73594d', '#967a63'],
+    textura: TEXTURAS.trama,
+  },
+  trapoEscuro: {
+    tons: ['#120f15', '#201a20', '#31272c', '#443638', '#5b4946'],
+    textura: TEXTURAS.trama,
+  },
+  ferroVelho: {
+    tons: ['#26252c', '#4d4e55', '#7f8288', '#b0b4b4', '#e6e8df'],
+    textura: TEXTURAS.riscos,
+    manchas: { tons: FERRUGEM, quantidade: 0.2 },
+  },
+  aco: {
+    tons: ['#1e242e', '#3a4552', '#60707e', '#93a5b0', '#d6e4e8'],
+    textura: TEXTURAS.riscos,
+    manchas: { tons: FERRUGEM, quantidade: 0.05 },
+  },
+  malha: {
+    tons: ['#171920', '#2b2f38', '#474d58', '#6d757f', '#9aa3a9'],
+    textura: TEXTURAS.aneis,
+  },
+  panoVermelho: {
+    tons: ['#260b15', '#4a1420', '#772230', '#a13842', '#cb5f57'],
+    textura: TEXTURAS.trama,
+  },
+  ouro: {
+    tons: ['#3b2616', '#704c28', '#a7793a', '#d9b161', '#f8e3a6'],
+    textura: TEXTURAS.riscos,
+  },
+  couro: {
+    tons: ['#1d1312', '#38251d', '#5a3d2a', '#7f5a3a', '#a87f54'],
+    textura: TEXTURAS.veios,
+  },
+  madeira: {
+    tons: ['#23150f', '#43291b', '#6c462b', '#966840', '#c0905e'],
+    textura: TEXTURAS.veios,
+  },
+  plumagem: {
+    tons: ['#10171d', '#1f2d36', '#314a55', '#4d6f7a', '#82a5aa'],
+    textura: TEXTURAS.trama,
+  },
+  plumagemClara: {
+    tons: ['#1b2830', '#30464f', '#49666f', '#6d8f96', '#a5c2c2'],
+    textura: TEXTURAS.trama,
+  },
+  panoOcre: {
+    tons: ['#271d13', '#483820', '#6f592d', '#977e40', '#c2aa64'],
+    textura: TEXTURAS.trama,
+  },
+};

@@ -16,6 +16,7 @@ class Particula {
     this.velocidadeY = Math.sin(angulo) * velocidade;
     this.tamanho = Math.random() < 0.5 ? 1 : 2;
     this.tempoRestante = 0.2 + Math.random() * 0.35;
+    this.opacidade = 1;
     this.ativo = true;
   }
 
@@ -29,6 +30,32 @@ class Particula {
     this.tempoRestante -= dt;
     this.ativo = this.tempoRestante > 0;
   }
+}
+
+/** Nuvem baixa que sobe devagar, cresce e some: os pés do Lanceiro na investida. */
+class Poeira {
+  constructor(x, y) {
+    this.x = x + (Math.random() - 0.5) * 6;
+    this.y = y;
+    this.cor = Math.random() < 0.5 ? '#8f8a78' : '#b3ab92';
+    this.tamanho = 1.5;
+    this.duracao = 0.3 + Math.random() * 0.25;
+    this.tempoRestante = this.duracao;
+    this.opacidade = 0.7;
+    this.ativo = true;
+  }
+
+  atualizar(dt) {
+    this.y -= 14 * dt;
+    this.tamanho += 9 * dt;
+    this.tempoRestante -= dt;
+    this.opacidade = 0.7 * Math.max(0, this.tempoRestante / this.duracao);
+    this.ativo = this.tempoRestante > 0;
+  }
+}
+
+export function criarPoeira(x, y) {
+  return new Poeira(x, y);
 }
 
 export function criarParticulas(x, y, cor, quantidade) {

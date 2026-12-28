@@ -10,7 +10,7 @@ import { CLASSES } from './classes.js';
 import { JOGADOR } from './configuracao.js';
 import { separarInimigos } from './entidades/inimigos.js';
 import { Jogador } from './entidades/jogador.js';
-import { criarParticulas } from './entidades/particulas.js';
+import { criarParticulas, criarPoeira } from './entidades/particulas.js';
 import { carregarMapa } from './mapa.js';
 import { CampoDeNavegacao } from './navegacao.js';
 import { sortearMelhorias } from './sistemas/melhorias.js';
@@ -64,6 +64,7 @@ export class Jogo {
     this.zonas = []; // áreas no chão: brasas, ondas, buraco negro e chuva
     this.essencias = [];
     this.particulas = [];
+    this.quedas = []; // só o efeito visual das mortes
     this.explosoes = []; // só o efeito visual; o dano está em projeteis.js
     this.raios = []; // só o efeito visual do Passo Relâmpago
     this.danoVemDaHabilidade = false; // ver registrarMorte()
@@ -91,6 +92,7 @@ export class Jogo {
     this.projeteis = [];
     this.zonas = [];
     this.particulas = [];
+    this.quedas = [];
     this.escurecimento = 1;
   }
 
@@ -178,6 +180,7 @@ export class Jogo {
     this.zonas.forEach((zona) => zona.atualizar(dtDoMundo, this));
     this.essencias.forEach((essencia) => essencia.atualizar(dtDoMundo, this));
     this.particulas.forEach((particula) => particula.atualizar(dtDoMundo));
+    this.quedas.forEach((queda) => queda.atualizar(dtDoMundo));
     this.tremorDeTela = Math.max(0, this.tremorDeTela - dt);
     this.escurecimento = Math.max(0, this.escurecimento - dt);
     // Depois da linha acima, porque a travessia da porta escurece a tela.
@@ -204,6 +207,7 @@ export class Jogo {
     this.zonas = this.zonas.filter(estaAtivo);
     this.essencias = this.essencias.filter(estaAtivo);
     this.particulas = this.particulas.filter(estaAtivo);
+    this.quedas = this.quedas.filter(estaAtivo);
     this.explosoes = this.explosoes.filter(({ tempoRestante }) => tempoRestante > 0);
     this.raios = this.raios.filter(({ tempoRestante }) => tempoRestante > 0);
   }
@@ -264,5 +268,9 @@ export class Jogo {
 
   soltarParticulas(x, y, cor, quantidade) {
     this.particulas.push(...criarParticulas(x, y, cor, quantidade));
+  }
+
+  soltarPoeira(x, y) {
+    this.particulas.push(criarPoeira(x, y));
   }
 }

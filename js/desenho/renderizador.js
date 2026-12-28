@@ -31,6 +31,7 @@ import {
   desenharNevoa,
 } from './atmosfera.js';
 import { criarCenario } from './cenario.js';
+import { escolherAnimacao, posicionarArma } from './comuns/animacoes.js';
 import {
   desenharAlcanceDoSalto,
   desenharAlvoDaChuva,
@@ -158,7 +159,7 @@ export class Renderizador {
     // 4. O que brilha no escuro
     this.chamas.forEach((chama, indice) => this.desenharChama(chama, indice));
     this.desenharConviteDaPorta(jogo.rodadas.obterAberturaDaPorta());
-    jogo.inimigos.forEach((inimigo) => this.desenharOlhos(inimigo));
+    jogo.inimigos.forEach((inimigo) => this.desenharOlhos(inimigo, jogo.jogador));
     jogo.essencias.forEach((essencia) => this.desenharEssencia(essencia));
     jogo.projeteis.forEach((projetil) => this.desenharProjetil(projetil));
     jogo.explosoes.forEach((explosao) => this.desenharExplosao(explosao));
@@ -304,9 +305,14 @@ export class Renderizador {
         base: objeto.y,
         desenhar: () => this.desenharObjeto(objeto),
       })),
+      // Quem caiu fica atrás de quem está de pé no mesmo lugar.
+      ...jogo.quedas.map((queda) => ({
+        base: queda.y,
+        desenhar: () => this.desenharQueda(queda),
+      })),
       ...jogo.inimigos.map((inimigo) => ({
         base: inimigo.y + PES,
-        desenhar: () => this.desenharInimigo(inimigo),
+        desenhar: () => this.desenharInimigo(inimigo, jogo.jogador),
       })),
       ...jogo.rodadas.nascimentos
         .filter(({ tipo }) => INVOCADOS[tipo])
@@ -395,23 +401,15 @@ export class Renderizador {
     contexto.restore();
   }
 
-  desenharInimigo(inimigo) {
+  desenharInimigo(inimigo, jogador) {
     const versoes = SPRITES[inimigo.tipo];
-    let quadros = inimigo.ehVeterano ? versoes.veterano : versoes.normal;
-    if (inimigo.tempoPiscando > 0) quadros = versoes.atingido;
     if (inimigo.estaDerrubado()) {
-      this.desenharCaido(quadros[0], inimigo);
+      this.desenharCaido(escolherVersao(versoes, inimigo)[0], inimigo);
       return;
     }
 
-    // Um Vulto que ainda não pode ser ferido aparece transparente.
-    this.contexto.globalAlpha = inimigo.podeSerFerido() ? 1 : 0.38;
-    const estaAndando = inimigo.acao === ACAO.PERSEGUIR;
-    this.desenharCorpo(quadros, inimigo, inimigo.angulo, estaAndando);
-
-    const arma = ARMAS[inimigo.tipo];
-    if (arma) this.desenharArma(arma, inimigo, this.calcularAnguloDaArmaDoInimigo(inimigo));
-    this.contexto.globalAlpha = 1;
+    if (versoes.animacoes) this.desenharInimigoAnimado(inimigo, jogador, versoes.animacoes);
+    else this.desenharInimigoSimples(inimigo, versoes);
 
     const estaPreso = inimigo.tipo === 'carrasco' && inimigo.acao === ACAO.RECUPERAR;
     if (inimigo.acao === ACAO.ATORDOADO || estaPreso) this.desenharAtordoamento(inimigo);
@@ -419,17 +417,63 @@ export class Renderizador {
     if (inimigo.tempoDoSom > 0) this.desenharBadalada(inimigo);
   }
 
+  /** Inimigos avançados: um ciclo de caminhada e a arma. */
+  desenharInimigoSimples(inimigo, versoes) {
+    // Um Vulto que ainda não pode ser ferido aparece transparente.
+    this.contexto.globalAlpha = inimigo.podeSerFerido() ? 1 : 0.38;
+    const estaAndando = inimigo.acao === ACAO.PERSEGUIR;
+    this.desenharCorpo(escolherVersao(versoes, inimigo), inimigo, inimigo.angulo, estaAndando);
+
+    const arma = ARMAS[inimigo.tipo];
+    if (arma) this.desenharArma(arma, inimigo, this.calcularAnguloDaArmaDoInimigo(inimigo));
+    this.contexto.globalAlpha = 1;
+  }
+
+  /** Penitente, Lanceiro e Besteiro: uma animação para cada ação (comuns/animacoes.js). */
+  desenharInimigoAnimado(inimigo, jogador, animacoes) {
+    const { nome, quadro, angulo: anguloDoCorpo } = escolherAnimacao(inimigo, jogador);
+    const quadros = escolherVersao(animacoes[nome], inimigo);
+    this.desenharSombra(inimigo);
+    this.desenharQuadro(quadros[quadro % quadros.length], inimigo, anguloDoCorpo);
+
+    const arma = ARMAS[inimigo.tipo];
+    if (!arma) return; // o facão do Penitente faz parte do corpo
+    const { imagem, angulo, avanco } = posicionarArma(inimigo, arma);
+    const posicao = {
+      x: inimigo.x + Math.cos(angulo) * avanco,
+      y: inimigo.y + Math.sin(angulo) * avanco,
+      angulo: inimigo.angulo,
+    };
+    this.desenharArma({ ...arma, imagem }, posicao, angulo);
+  }
+
+  /** Só quem tem animação de morte deixa algo no chão; os outros viram partículas. */
+  desenharQueda(queda) {
+    const morrer = SPRITES[queda.tipo].animacoes?.morrer;
+    if (!morrer) return;
+    const quadros = queda.ehVeterano ? morrer.veterano : morrer.normal;
+    const quadro = Math.min(
+      quadros.length - 1,
+      Math.floor(queda.obterProgresso() * quadros.length),
+    );
+    this.contexto.globalAlpha = queda.obterOpacidade();
+    this.desenharQuadro(quadros[quadro], queda, queda.angulo);
+    this.contexto.globalAlpha = 1;
+  }
+
   /** Deitado de lado no chão, sem a arma. */
   desenharCaido(imagem, inimigo) {
     const { contexto } = this;
     const largura = imagem.width / DENSIDADE;
     const altura = imagem.height / DENSIDADE;
+    const alturaDoCorpo = SPRITES[inimigo.tipo].alturaDoCorpo / DENSIDADE;
     const lado = Math.cos(inimigo.angulo) < 0 ? -1 : 1;
     contexto.save();
     contexto.translate(arredondar(inimigo.x), arredondar(inimigo.y) + 4);
     contexto.scale(lado, 1);
     contexto.rotate(-Math.PI / 2);
-    contexto.drawImage(imagem, -largura / 2, -altura / 2, largura, altura);
+    // O centro do corpo, e não o da imagem, fica no meio da sombra.
+    contexto.drawImage(imagem, -largura / 2, alturaDoCorpo / 2 - altura, largura, altura);
     contexto.restore();
     desenharTontura(contexto, inimigo, this.tempo);
   }
@@ -478,8 +522,8 @@ export class Renderizador {
 
   /** Duas setas douradas sobre quem ouviu o sino. */
   desenharFervor({ x, y, tipo }) {
-    const alturaDoSprite = SPRITES[tipo].normal[0].height / DENSIDADE;
-    const topo = y + 2 - alturaDoSprite + Math.sin(this.tempo * 8 + x) * 1;
+    const alturaDoCorpo = SPRITES[tipo].alturaDoCorpo / DENSIDADE;
+    const topo = y + 2 - alturaDoCorpo + Math.sin(this.tempo * 8 + x) * 1;
     for (const altura of [0, 3.5]) {
       formar(this.contexto, CORES.fervor, [
         [x, topo + altura],
@@ -506,15 +550,21 @@ export class Renderizador {
 
   /** Sombra e sprite, espelhado conforme o lado para onde o corpo olha. */
   desenharCorpo(quadros, corpo, angulo, estaAndando) {
-    const { contexto } = this;
     const quadro = estaAndando ? this.escolherQuadro(corpo, quadros.length) : 0;
-    const imagem = quadros[quadro];
+    this.desenharSombra(corpo);
+    this.desenharQuadro(quadros[quadro], corpo, angulo);
+  }
 
+  desenharSombra({ x, y }) {
+    const { contexto } = this;
     contexto.fillStyle = CORES.sombra;
     contexto.beginPath();
-    contexto.ellipse(corpo.x, corpo.y + 6, 9, 3.5, 0, 0, Math.PI * 2);
+    contexto.ellipse(x, y + 6, 9, 3.5, 0, 0, Math.PI * 2);
     contexto.fill();
+  }
 
+  desenharQuadro(imagem, corpo, angulo) {
+    const { contexto } = this;
     contexto.save();
     contexto.translate(arredondar(corpo.x), arredondar(corpo.y) + 7);
     if (Math.cos(angulo) < 0) contexto.scale(-1, 1);
@@ -548,17 +598,26 @@ export class Renderizador {
     contexto.restore();
   }
 
-  desenharOlhos(inimigo) {
-    const olhos = OLHOS[inimigo.tipo];
+  desenharOlhos(inimigo, jogador) {
+    const { olhos, angulo } = this.localizarOlhos(inimigo, jogador);
     // O rosto do Coveiro é só escuridão; e quem está caído não olha para ninguém.
     if (!olhos || inimigo.estaDerrubado()) return;
     const sprite = SPRITES[inimigo.tipo].normal[0];
-    const lado = Math.cos(inimigo.angulo) < 0 ? -1 : 1;
+    const lado = Math.cos(angulo) < 0 ? -1 : 1;
     const x = inimigo.x + (lado * (olhos.x - sprite.width / 2)) / DENSIDADE;
     const y = inimigo.y + 7 + (olhos.y - sprite.height) / DENSIDADE;
     let cor = inimigo.ehVeterano ? CORES.olhosDeVeterano : CORES.olhos;
     if (inimigo.tipo === 'zumbi') cor = CORES.olhosDeZumbi;
     desenharBrilho(this.contexto, cor, x, y, inimigo.ehVeterano ? 9 : 5, 0.5);
+  }
+
+  /** Nos animados a cabeça se mexe, então cada quadro sabe onde ficaram os olhos. */
+  localizarOlhos(inimigo, jogador) {
+    const { animacoes } = SPRITES[inimigo.tipo];
+    if (!animacoes) return { olhos: OLHOS[inimigo.tipo], angulo: inimigo.angulo };
+    const { nome, quadro, angulo } = escolherAnimacao(inimigo, jogador);
+    const { olhos } = animacoes[nome];
+    return { olhos: olhos[quadro % olhos.length], angulo };
   }
 
   desenharAtordoamento(inimigo) {
@@ -843,8 +902,11 @@ export class Renderizador {
     contexto.restore();
   }
 
-  desenharParticula({ x, y, cor, tamanho }) {
-    pintar(this.contexto, cor, arredondar(x), arredondar(y), tamanho, tamanho);
+  desenharParticula({ x, y, cor, tamanho, opacidade }) {
+    const lado = arredondar(tamanho);
+    this.contexto.globalAlpha = opacidade;
+    pintar(this.contexto, cor, arredondar(x), arredondar(y), lado, lado);
+    this.contexto.globalAlpha = 1;
   }
 
   /** O marcador fica no mouse ou, no teclado, à frente do jogador. */
@@ -868,6 +930,12 @@ export class Renderizador {
     pintar(this.contexto, CORES.tiro, x - 0.5, y - 6, 1, 4);
     pintar(this.contexto, CORES.tiro, x - 0.5, y + 2, 1, 4);
   }
+}
+
+/** Cor do quadro: clarão branco ao levar dano, roxo para veteranos ou a comum. */
+function escolherVersao(versoes, inimigo) {
+  if (inimigo.tempoPiscando > 0) return versoes.atingido;
+  return inimigo.ehVeterano ? versoes.veterano : versoes.normal;
 }
 
 /** Encaixa a posição na grade de pixels da arte, para nada ficar borrado. */
