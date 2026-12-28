@@ -116,21 +116,34 @@ export function desenharNevoa(contexto, nevoa, area, tempo, velocidade, opacidad
 }
 
 /**
- * Moldura vermelha com o centro transparente, para não esconder a luta.
- * Pintada uma vez só, em baixa resolução, como a escuridão.
+ * Molduras vermelhas do alerta de vida. Cada ponto é [distância do centro, cor]:
+ * 0 é o centro da tela, 1 é o meio de cada borda e 1.41 é o canto.
  */
-export function criarBordasDeAlerta(largura, altura) {
+export const BORDAS_DO_AVISO = [
+  [0.64, 'rgb(190 16 28 / 0%)'],
+  [1, 'rgb(190 16 28 / 46%)'],
+  [1.41, 'rgb(160 10 22 / 70%)'],
+];
+
+/** Somada à primeira quando o jogador está quase morrendo. Chega mais perto do centro. */
+export const BORDAS_DA_MORTE = [
+  [0.3, 'rgb(170 0 14 / 0%)'],
+  [0.65, 'rgb(170 0 14 / 34%)'],
+  [1, 'rgb(150 0 12 / 58%)'],
+  [1.41, 'rgb(110 0 8 / 75%)'],
+];
+
+/** Pintada uma vez só, em baixa resolução, como a escuridão. */
+export function criarBordasDeAlerta(largura, altura, pontos) {
   const canvas = criarCanvas(largura / REDUCAO, altura / REDUCAO);
   const contexto = canvas.getContext('2d');
 
   // Com esta escala, um círculo de raio 1 vira uma elipse que encosta nas bordas.
   contexto.translate(canvas.width / 2, canvas.height / 2);
   contexto.scale(canvas.width / 2, canvas.height / 2);
-  const RAIO_DOS_CANTOS = Math.SQRT2; // os cantos ficam mais longe que as bordas
+  const RAIO_DOS_CANTOS = Math.SQRT2;
   const degrade = contexto.createRadialGradient(0, 0, 0, 0, 0, RAIO_DOS_CANTOS);
-  degrade.addColorStop(0.45, 'rgb(190 16 28 / 0%)');
-  degrade.addColorStop(0.7, 'rgb(190 16 28 / 46%)');
-  degrade.addColorStop(1, 'rgb(160 10 22 / 70%)');
+  for (const [distancia, cor] of pontos) degrade.addColorStop(distancia / RAIO_DOS_CANTOS, cor);
   pintar(contexto, degrade, -1, -1, 2, 2);
   return canvas;
 }
