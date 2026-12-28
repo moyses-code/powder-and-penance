@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Abadia dos Esquecidos</title>
+  <meta name="claude:search" content="Jogo 2D de sobrevivência por rodadas em pixel art, com tema medieval sombrio. O jogador se move com WASD, mira com mouse ou setas, atira automaticamente com uma pistola e escolhe melhorias ao subir de nível. Tem tela inicial com abadia ao luar, manual de teclas e três mapas iluminados por tochas: claustro, cripta e capela. É no estilo survivors e roguelite de arena.">
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Grenze:wght@500;600&display=swap">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+
+  <!-- ===== PAINEL: vida, experiência e informações da partida ===== -->
+  <header class="painel">
+    <div class="medidor">
+      <span>Vida <b id="texto-vida"></b></span>
+      <div class="barra"><div id="barra-vida" class="preenchimento vida"></div></div>
+    </div>
+    <div class="medidor">
+      <span>Nível <b id="texto-nivel"></b></span>
+      <div class="barra"><div id="barra-experiencia" class="preenchimento experiencia"></div></div>
+    </div>
+    <p>Rodada <b id="texto-rodada"></b></p>
+    <p>Inimigos <b id="texto-inimigos"></b></p>
+    <p>Recorde <b id="texto-recorde"></b></p>
+    <p>Mira <b id="texto-mira"></b></p>
+    <button id="botao-pausar" class="botao-pequeno">Pausar</button>
+  </header>
+
+  <!-- ===== ARENA: tudo que se move é desenhado neste canvas ===== -->
+  <main class="palco">
+    <canvas id="arena" aria-label="Arena do jogo"></canvas>
+    <div class="anuncio" role="status">
+      <p id="anuncio"></p>
+      <p id="nome-do-mapa" class="nome-do-mapa"></p>
+    </div>
+  </main>
+
+  <!-- ===== PAISAGEM: fundo animado da tela inicial ===== -->
+  <canvas id="paisagem" class="paisagem" aria-hidden="true"></canvas>
+
+  <!-- ===== TELA: menu inicial ===== -->
+  <section id="tela-menu" class="tela tela-menu">
+    <div class="menu">
+      <h1>Abadia dos Esquecidos</h1>
+      <p>Os mortos daqui não descansam. Elimine todos, vença a rodada e veja até onde aguenta.</p>
+      <button id="botao-iniciar" class="botao">Iniciar</button>
+      <button id="botao-manual" class="botao secundario">Manual</button>
+      <button id="botao-sair" class="botao secundario">Sair do jogo</button>
+      <p id="aviso-arquivo" class="aviso" hidden>O navegador bloqueia módulos JavaScript em arquivos abertos com dois cliques. Use a extensão Live Server do VS Code (veja o LEIA-ME.md).</p>
+      <p class="aviso aviso-toque">Esta versão precisa de teclado. Os controles de toque virão depois.</p>
+    </div>
+  </section>
+
+  <!-- ===== TELA: manual (abre do menu ou da pausa) ===== -->
+  <section id="tela-manual" class="tela tela-fechada" hidden>
+    <div class="conteudo">
+      <h2>Manual</h2>
+      <div class="abas" role="tablist">
+        <button id="aba-teclas" role="tab" aria-selected="true" aria-controls="conteudo-teclas">Teclas</button>
+        <button id="aba-inimigos" role="tab" aria-selected="false" aria-controls="conteudo-inimigos">Inimigos</button>
+      </div>
+
+      <div id="conteudo-teclas" class="teclas" role="tabpanel" aria-labelledby="aba-teclas">
+        <div>
+          <div class="grupo-de-teclas"><div class="fileira"><kbd>W</kbd></div><div class="fileira"><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div></div>
+          <b>Andar</b>
+          <span>Duas juntas andam na diagonal.</span>
+        </div>
+        <div>
+          <div class="grupo-de-teclas"><div class="fileira"><kbd>↑</kbd></div><div class="fileira"><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></div></div>
+          <b>Mirar com o teclado</b>
+          <span>A pistola atira sozinha.</span>
+        </div>
+        <div>
+          <div class="grupo-de-teclas"><div class="fileira"><kbd>Mouse</kbd></div></div>
+          <b>Mirar com o mouse</b>
+          <span>Parado por 2 segundos, a mira automática assume.</span>
+        </div>
+        <div>
+          <div class="grupo-de-teclas"><div class="fileira"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div></div>
+          <b>Escolher melhoria</b>
+          <span>Ao subir de nível. O clique também funciona.</span>
+        </div>
+        <div>
+          <div class="grupo-de-teclas"><div class="fileira"><kbd>P</kbd> <kbd>Esc</kbd></div></div>
+          <b>Pausar</b>
+          <span>É na pausa que se abandona a partida.</span>
+        </div>
+      </div>
+
+      <!-- Preenchido por interface.js com os dados de configuracao.js -->
+      <ul id="conteudo-inimigos" class="bestiario" role="tabpanel" aria-labelledby="aba-inimigos" hidden></ul>
+
+      <button id="botao-fechar-manual" class="botao">Voltar</button>
+    </div>
+  </section>
+
+  <!-- ===== TELA: despedida ===== -->
+  <section id="tela-encerrado" class="tela tela-menu" hidden>
+    <div class="menu">
+      <h2>Até a próxima vigília</h2>
+      <p>Seu recorde está salvo. Você já pode fechar esta aba.</p>
+      <button id="botao-voltar-ao-menu" class="botao">Voltar ao início</button>
+    </div>
+  </section>
+
+  <!-- ===== TELA: escolha de melhoria ===== -->
+  <section id="tela-melhoria" class="tela" hidden>
+    <div class="conteudo">
+      <h2>Subiu de nível</h2>
+      <p>Escolha uma melhoria com o mouse ou com as teclas 1, 2 e 3.</p>
+      <div id="opcoes-melhoria" class="opcoes"></div>
+    </div>
+  </section>
+
+  <!-- ===== TELA: pausa ===== -->
+  <section id="tela-pausa" class="tela" hidden>
+    <div class="conteudo">
+      <h2>Pausado</h2>
+      <button id="botao-continuar" class="botao">Continuar</button>
+      <button id="botao-manual-na-pausa" class="botao secundario">Manual</button>
+      <button id="botao-abandonar" class="botao secundario">Sair para a tela inicial</button>
+    </div>
+  </section>
+
+  <!-- ===== TELA: fim de jogo ===== -->
+  <section id="tela-fim" class="tela" hidden>
+    <div class="conteudo">
+      <h2>Você foi esquecido</h2>
+      <p id="resumo-partida"></p>
+      <button id="botao-reiniciar" class="botao">Tentar de novo</button>
+      <button id="botao-menu-no-fim" class="botao secundario">Sair para a tela inicial</button>
+    </div>
+  </section>
+
+  <script>
+    // Script comum (não é módulo), então funciona mesmo quando os módulos são bloqueados.
+    if (location.protocol === 'file:') {
+      document.getElementById('aviso-arquivo').hidden = false;
+    }
+  </script>
+  <script type="module" src="js/principal.js"></script>
+</body>
+</html>
