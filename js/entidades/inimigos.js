@@ -1,10 +1,17 @@
 /**
  * INIMIGOS COMUNS: Penitente, Lanceiro e Besteiro.
  *
- * Para criar um inimigo novo:
- *   1. adicione os números dele em configuracao.js
- *   2. crie a classe aqui ou em inimigosAvancados.js e registre em CLASSES_POR_TIPO
- *   3. desenhe o sprite em desenho/sprites.js ou desenho/inimigosAvancados.js
+ * Para criar um inimigo novo, use o mesmo nome (por exemplo, "monge") em todas
+ * as listas abaixo. Primeiro a de um inimigo comum, depois a de um avançado:
+ *   1. números: INIMIGOS ou INIMIGOS_AVANCADOS, em configuracao.js. Só com isto
+ *      ele já entra no sorteio das rodadas e no manual, então faça também 2 e 3
+ *   2. comportamento: crie a classe e registre em CLASSES_POR_TIPO, neste
+ *      arquivo, ou em CLASSES_AVANCADAS, em inimigosAvancados.js
+ *   3. desenho: crie a função e registre em DESENHOS, em desenho/sprites.js, ou
+ *      em DESENHOS_DOS_AVANCADOS, em desenho/inimigosAvancados.js. Sem o
+ *      registro, o jogo não abre
+ *   4. se quiser, arma e brilho dos olhos: ARMAS e OLHOS, em desenho/sprites.js,
+ *      ou ARMAS_DOS_AVANCADOS e OLHOS_DOS_AVANCADOS
  */
 
 import { moverComColisao, temCaminhoLivre } from '../mapa.js';

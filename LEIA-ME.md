@@ -1,6 +1,6 @@
 # Powder & Penance
 
-Protótipo 1 de um jogo de sobrevivência por rodadas. JavaScript puro com Canvas, sem engine e sem instalação de pacotes.
+Jogo de sobrevivência por rodadas para navegador. JavaScript puro com Canvas, sem engine e sem instalação de pacotes.
 
 ## Como rodar no seu computador
 
@@ -54,8 +54,20 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/som/musica.js` | Compõe a música durante a partida |
 | `js/som/temas.js` | Escala, andamento e instrumento de cada mapa |
 | `js/som/` (demais) | Peças dos sons, instrumentos, melodia e mesa de som |
+| `js/desenho/renderizador.js` | Desenha a partida a cada quadro, inclusive a porta e os avisos de ataque |
+| `js/desenho/personagens.js` | O desenho das 5 classes do jogador e das armas delas |
+| `js/desenho/sprites.js` | O desenho do Penitente, do Lanceiro e do Besteiro, e a montagem de todos os personagens |
+| `js/desenho/inimigosAvancados.js` | O desenho dos 6 inimigos avançados e do Zumbi |
 | `js/desenho/habilidades.js` | O visual das habilidades |
-| `js/desenho/` (demais) | Personagens, cenário, luzes, tela inicial |
+| `js/desenho/cenario.js` | Chão, paredes e fachada de cada mapa |
+| `js/desenho/objetos.js` | Pilares, estátuas, túmulos e fogareiros |
+| `js/desenho/atmosfera.js` | Escuridão, luzes e névoa |
+| `js/desenho/telaInicial.js` | A paisagem animada do menu |
+| `js/desenho/pincel.js` | Ferramentas de desenho usadas por todos os outros |
+| `index.html` e `css/estilo.css` | Os textos e a aparência das telas |
+
+Existem dois `habilidades.js` e dois `inimigosAvancados.js`: em `entidades/` ficam as
+regras e em `desenho/`, o visual.
 
 ## Ordem sugerida de leitura
 
@@ -66,6 +78,10 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 5. `entidades/habilidades.js`
 6. `entidades/inimigoBase.js` e `entidades/inimigos.js`
 7. `entidades/inimigosAvancados.js`
+8. `sistemas/rodadas.js`
+9. `desenho/pincel.js` e depois `desenharPenitente`, em `desenho/sprites.js`
+10. `desenho/renderizador.js`, começando pela função `desenhar`
+11. `som/efeitos.js` e `som/sonoplastia.js`
 
 ## Primeiros experimentos
 
@@ -75,7 +91,19 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 - Em `classes.js`, mude `mortesParaCarregar` da Mage para 3 e use o Buraco Negro à vontade.
 - Em `som/efeitos.js`, mude os números de `classic` e ouça outro tiro.
 - Em `som/temas.js`, troque o `solista` do claustro por `flauta`.
-- Em `melhorias.js`, copie um item da lista e invente uma melhoria.
+- Em `sistemas/melhorias.js`, copie um item da lista e invente uma melhoria.
+
+## Histórico de versões
+
+A pasta guarda as versões do jogo com o Git. No VS Code, abra **Controle do Código-Fonte**
+para ver o que mudou. No terminal, dentro da pasta:
+
+- `git log --oneline` lista as versões, da mais nova para a mais antiga.
+- `git diff` mostra o que você mudou e ainda não guardou.
+- `git restore .` desfaz tudo que você ainda não guardou.
+- `git add .` e depois `git commit -m "o que mudou"` guardam uma versão nova.
+
+Na primeira vez, o Git pede seu nome e e-mail para assinar as versões.
 
 ## Som
 
