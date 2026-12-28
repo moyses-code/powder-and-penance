@@ -1,5 +1,7 @@
 /**
- * SPRITES: personagens e armas.
+ * SPRITES: inimigos comuns, armas e a montagem de todos os personagens.
+ * As classes do jogador são desenhadas em personagens.js, e os inimigos da
+ * rodada 6 em diante, em inimigosAvancados.js.
  *
  * Cada personagem é uma função que empilha formas, do fundo para a frente:
  * capa, pernas, corpo, cabeça. Todos olham para a direita; o jogo espelha.
@@ -9,7 +11,23 @@
  * Medidas em pixels de arte: 48 de largura, 54 de altura, pés em y = 51.
  */
 
-import { circulo, criarCanvas, finalizarArte, formar, pintar } from './pincel.js';
+import {
+  ARMAS_DOS_AVANCADOS,
+  CONTORNOS_DOS_AVANCADOS,
+  DESENHOS_DOS_AVANCADOS,
+  OLHOS_DOS_AVANCADOS,
+  TAMANHOS_DOS_AVANCADOS,
+} from './inimigosAvancados.js';
+import { DESENHOS_DAS_ARMAS, DESENHOS_DAS_CLASSES, DESENHOS_DOS_MEMBROS } from './personagens.js';
+import {
+  DENSIDADE,
+  circulo,
+  criarCanvas,
+  finalizarArte,
+  formar,
+  pintar,
+  tracarArcoGotico,
+} from './pincel.js';
 
 const LARGURA = 48;
 const ALTURA = 54;
@@ -18,10 +36,11 @@ const ALTURA = 54;
 const PASSOS = [0, 1, 0, -1];
 
 const DESENHOS = {
-  jogador: desenharJogador,
+  ...DESENHOS_DAS_CLASSES,
   penitente: desenharPenitente,
   lanceiro: desenharLanceiro,
   besteiro: desenharBesteiro,
+  ...DESENHOS_DOS_AVANCADOS,
 };
 
 /** Onde fica o brilho dos olhos, a partir do canto do sprite. */
@@ -29,49 +48,10 @@ export const OLHOS = {
   penitente: { x: 33, y: 15 },
   lanceiro: { x: 29, y: 14 },
   besteiro: { x: 30, y: 13 },
+  ...OLHOS_DOS_AVANCADOS,
 };
 
 /* ==================== PERSONAGENS ==================== */
-
-/** Visual provisório: a aparência do protagonista ainda será definida. */
-function desenharJogador(contexto, passo) {
-  pintar(contexto, '#3a2c24', 18 + passo * 3, 42, 5, 9);
-  pintar(contexto, '#46352b', 26 - passo * 3, 42, 5, 9);
-  formar(contexto, '#7d2029', [
-    [16, 20],
-    [30, 20],
-    [35, 44 + passo],
-    [28, 41],
-    [22, 46],
-    [15, 42],
-    [10, 45 - passo],
-  ]);
-  formar(contexto, '#5c5d68', [
-    [19, 21],
-    [30, 21],
-    [31, 39],
-    [19, 39],
-  ]);
-  pintar(contexto, '#3a2c24', 19, 33, 12, 3);
-  formar(contexto, '#b8323a', [
-    [14, 20],
-    [17, 9],
-    [24, 4],
-    [32, 8],
-    [34, 18],
-    [27, 24],
-    [18, 24],
-  ]);
-  formar(contexto, '#17131a', [
-    [23, 12],
-    [31, 10],
-    [33, 18],
-    [27, 21],
-    [23, 18],
-  ]);
-  pintar(contexto, '#f3ead0', 26, 14, 2, 3);
-  pintar(contexto, '#f3ead0', 30, 14, 2, 3);
-}
 
 /** Morto curvado, em farrapos, com correntes e uma espada quebrada. */
 function desenharPenitente(contexto, passo) {
@@ -412,18 +392,9 @@ function desenharBesteiro(contexto, passo) {
 
 /** Desenhadas apontando para a direita; "cabo" é o ponto em que giram. */
 export const ARMAS = {
-  jogador: criarArma(26, 14, { x: 4, y: 8 }, (contexto) => {
-    formar(contexto, '#7a4a2c', [
-      [3, 5],
-      [15, 5],
-      [15, 8],
-      [8, 8],
-      [5, 13],
-      [1, 12],
-    ]);
-    pintar(contexto, '#a7adb3', 10, 4, 14, 3);
-    pintar(contexto, '#d2a957', 8, 3, 4, 3);
-  }),
+  ...criarArmas(DESENHOS_DAS_ARMAS),
+  ...criarArmas(DESENHOS_DOS_MEMBROS),
+  ...criarArmas(ARMAS_DOS_AVANCADOS),
   lanceiro: criarArma(62, 12, { x: 20, y: 6 }, (contexto) => {
     pintar(contexto, '#6d4a30', 2, 5, 46, 3);
     formar(contexto, '#8a2832', [
@@ -456,6 +427,15 @@ export const ARMAS = {
   }),
 };
 
+function criarArmas(desenhos) {
+  return Object.fromEntries(
+    Object.entries(desenhos).map(([nome, { largura, altura, cabo, apoio, poses, desenhar }]) => [
+      nome,
+      { ...criarArma(largura, altura, cabo, desenhar), apoio, poses },
+    ]),
+  );
+}
+
 function criarArma(largura, altura, cabo, desenhar) {
   const canvas = criarCanvas(largura, altura);
   desenhar(canvas.getContext('2d'));
@@ -474,11 +454,11 @@ function tingir(sprite, cor) {
   return canvas;
 }
 
-function criarQuadros(desenhar) {
+function criarQuadros(desenhar, { largura, altura }, corDoContorno) {
   return PASSOS.map((passo) => {
-    const canvas = criarCanvas(LARGURA, ALTURA);
+    const canvas = criarCanvas(largura, altura);
     desenhar(canvas.getContext('2d'), passo);
-    return finalizarArte(canvas);
+    return finalizarArte(canvas, corDoContorno);
   });
 }
 
@@ -488,7 +468,8 @@ function criarQuadros(desenhar) {
  */
 export const SPRITES = Object.fromEntries(
   Object.entries(DESENHOS).map(([nome, desenhar]) => {
-    const normal = criarQuadros(desenhar);
+    const tamanho = TAMANHOS_DOS_AVANCADOS[nome] ?? { largura: LARGURA, altura: ALTURA };
+    const normal = criarQuadros(desenhar, tamanho, CONTORNOS_DOS_AVANCADOS[nome]);
     return [
       nome,
       {
@@ -499,3 +480,82 @@ export const SPRITES = Object.fromEntries(
     ];
   }),
 );
+
+/** Personagem com a arma na mão, em um nicho de pedra, para as cartas de classe. */
+export function criarRetrato(id) {
+  const POSES = {
+    classic: { x: 40, y: 50, angulo: -0.25 },
+    berserk: { x: 44, y: 56, angulo: -1.15 },
+    martialArtist: { x: 42, y: 51, angulo: -0.15 },
+    mage: { x: 48, y: 54, angulo: -1.4 },
+    archer: { x: 43, y: 50, angulo: 0 },
+  };
+  const pose = POSES[id];
+  const { imagem, cabo } = ARMAS[id] ?? ARMAS.punho;
+  const canvas = criarCanvas(88, 84);
+  const contexto = canvas.getContext('2d');
+  contexto.imageSmoothingEnabled = false;
+  desenharNicho(contexto, canvas.width, canvas.height);
+  contexto.drawImage(SPRITES[id].normal[0], 14, 30);
+  contexto.translate(pose.x, pose.y);
+  contexto.rotate(pose.angulo);
+  contexto.drawImage(imagem, -cabo.x, -cabo.y);
+  return canvas;
+}
+
+/** Fundo do retrato: arco gótico com luz de vela e um degrau de pedra. */
+function desenharNicho(contexto, largura, altura) {
+  const centro = largura / 2;
+  const chao = altura - 5;
+
+  // Molduras, da maior (pedra clara) para a menor (fundo escuro)
+  for (const { cor, recuo } of [
+    { cor: '#5b6169', recuo: 0 },
+    { cor: '#343943', recuo: 3 },
+    { cor: '#1a1720', recuo: 6 },
+  ]) {
+    contexto.fillStyle = cor;
+    tracarArcoGotico(contexto, centro, chao, largura - 4 - recuo * 2, altura - 6 - recuo);
+    contexto.fill();
+  }
+
+  // Luz que vem de baixo, presa dentro do arco
+  contexto.save();
+  contexto.clip();
+  const luz = contexto.createRadialGradient(centro, chao, 4, centro, chao, 62);
+  luz.addColorStop(0, 'rgb(255 176 92 / 60%)');
+  luz.addColorStop(1, 'rgb(255 176 92 / 0%)');
+  pintar(contexto, luz, 0, 0, largura, altura);
+  contexto.restore();
+
+  pintar(contexto, '#5b6169', 1, chao, largura - 2, 2);
+  pintar(contexto, '#343943', 1, chao + 2, largura - 2, 3);
+}
+
+/**
+ * Desenho do inimigo para o manual. Só o Coveiro aparece com a arma, porque a
+ * pá e o braço que a segura fazem parte do visual dele.
+ */
+export function criarRetratoDoInimigo(tipo) {
+  const sprite = SPRITES[tipo].normal[0];
+  const mostraArma = tipo === 'coveiro';
+  // A lâmina passa das costas e a ponta do cabo passa da mão.
+  const espaco = mostraArma ? { atras: 10, frente: 6 } : { atras: 0, frente: 0 };
+  const canvas = criarCanvas(espaco.atras + sprite.width + espaco.frente, sprite.height);
+  const contexto = canvas.getContext('2d');
+  contexto.imageSmoothingEnabled = false;
+  contexto.translate(espaco.atras, 0);
+  contexto.drawImage(sprite, 0, 0);
+  if (!mostraArma) return canvas;
+
+  // Mesma posição usada no jogo: 10 unidades acima da base do sprite.
+  const { imagem, cabo, apoio, poses } = ARMAS[tipo];
+  contexto.translate(
+    sprite.width / 2 + apoio.x * DENSIDADE,
+    sprite.height + (apoio.y - 10) * DENSIDADE,
+  );
+  contexto.rotate(poses.noOmbro);
+  contexto.scale(1, -1); // apontando para trás, como em desenharArma
+  contexto.drawImage(imagem, -cabo.x, -cabo.y);
+  return canvas;
+}

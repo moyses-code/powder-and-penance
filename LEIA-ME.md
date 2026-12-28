@@ -1,4 +1,4 @@
-# Abadia dos Esquecidos
+# Powder & Penance
 
 Protótipo 1 de um jogo de sobrevivência por rodadas. JavaScript puro com Canvas, sem engine e sem instalação de pacotes.
 
@@ -17,6 +17,11 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | Andar | W A S D (duas juntas = diagonal) |
 | Mirar | Mouse ou setas |
 | Mira automática | Fique 2 s sem mexer o mouse |
+| Usar o poder | Espaço, com a barra cheia (a tecla muda em Configurações) |
+| Escolher o alvo no Passo Relâmpago | Mouse ou setas, durante a câmera lenta |
+| Trocar a carta de classe | A e D, setas do teclado ou clique nas setas |
+| Começar com a classe da carta | Enter ou clique em Jogar |
+| Direção do Laço | Mouse ou setas (ou o movimento, se mudar em Configurações) |
 | Escolher melhoria | 1, 2, 3 ou clique |
 | Pausar | P ou Esc |
 
@@ -24,28 +29,57 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| `js/configuracao.js` | Todos os números de balanceamento |
+| `js/classes.js` | As 5 classes: atributos, ataque básico e habilidade |
+| `js/configuracao.js` | Números de inimigos, rodadas e experiência |
 | `js/principal.js` | Laço principal |
 | `js/jogo.js` | Estado da partida e ordem dos acontecimentos |
 | `js/entrada.js` | Teclado e mouse |
+| `js/camera.js` | O zoom do Passo Relâmpago e que parte da arena aparece |
+| `js/teclas.js` | Teclas ocupadas e nomes das teclas |
 | `js/mapas.js` | Desenho e cores de cada arena |
 | `js/mapa.js` | Colisão e linha de visão |
 | `js/navegacao.js` | Como os inimigos contornam paredes |
-| `js/interface.js` | Painel, menus e botões |
-| `js/entidades/` | Jogador, inimigos, projéteis, essências e partículas |
-| `js/sistemas/` | Rodadas, melhorias e recorde |
-| `js/desenho/` | Personagens, cenário, luzes, tela inicial |
+| `js/interface.js` | Painel, HUD, menus e botões |
+| `js/entidades/inimigoBase.js` | O que todo inimigo tem em comum |
+| `js/entidades/inimigos.js` | Penitente, Lanceiro e Besteiro |
+| `js/entidades/inimigosAvancados.js` | Os 6 inimigos da rodada 6 em diante |
+| `js/entidades/habilidades.js` | As 5 habilidades: laço, giro, passo relâmpago, buraco negro e chuva |
+| `js/sistemas/preferencias.js` | Escolhas da tela de configurações |
+| `js/sistemas/cargaDaHabilidade.js` | A barra que enche com os inimigos derrotados |
+| `js/entidades/zonas.js` | Brasas e ondas de choque no chão |
+| `js/entidades/` (demais) | Jogador, projéteis, essências e partículas |
+| `js/sistemas/` | Rodadas, porta, melhorias e recorde |
+| `js/som/efeitos.js` | A receita de cada som: armas, poderes, inimigos e menus |
+| `js/som/sonoplastia.js` | Decide o que soa e evita repetição e excesso |
+| `js/som/musica.js` | Compõe a música durante a partida |
+| `js/som/temas.js` | Escala, andamento e instrumento de cada mapa |
+| `js/som/` (demais) | Peças dos sons, instrumentos, melodia e mesa de som |
+| `js/desenho/habilidades.js` | O visual das habilidades |
+| `js/desenho/` (demais) | Personagens, cenário, luzes, tela inicial |
 
 ## Ordem sugerida de leitura
 
-1. `configuracao.js`
+1. `classes.js` e `configuracao.js`
 2. `principal.js`
 3. `jogo.js`
 4. `entidades/jogador.js`
-5. `entidades/inimigos.js`
+5. `entidades/habilidades.js`
+6. `entidades/inimigoBase.js` e `entidades/inimigos.js`
+7. `entidades/inimigosAvancados.js`
 
 ## Primeiros experimentos
 
-- Em `configuracao.js`, mude `tirosPorSegundo` para 10 e veja o efeito.
+- Em `classes.js`, mude `ataquesPorSegundo` da Classic para 10 e veja o efeito.
+- Em `configuracao.js`, mude `chanceDeAvancados` para 1 e `rodadaInicial` do Carrasco para 1.
 - Em `mapas.js`, troque alguns pontos por `P` para criar pilares.
+- Em `classes.js`, mude `mortesParaCarregar` da Mage para 3 e use o Buraco Negro à vontade.
+- Em `som/efeitos.js`, mude os números de `classic` e ouça outro tiro.
+- Em `som/temas.js`, troque o `solista` do claustro por `flauta`.
 - Em `melhorias.js`, copie um item da lista e invente uma melhoria.
+
+## Som
+
+Música e efeitos têm volume e mudo separados em Configurações.
+
+Todos os sons e a música são calculados pelo próprio código, com a Web Audio do
+navegador. O jogo não usa nenhum arquivo de áudio nem material de terceiros.

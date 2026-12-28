@@ -2,9 +2,19 @@
  * RODADAS: quantos inimigos vêm, quais, onde nascem e quando a rodada acaba.
  *
  * Ciclo: ANUNCIO -> COMBATE -> VITORIA -> ANUNCIO da próxima...
+ *
+ * Na última rodada de cada mapa, em vez de VITORIA vem PORTA (espera o jogador
+ * ir até ela, sem limite de tempo) e TRAVESSIA (ele entra e o mapa muda).
  */
 
-import { INIMIGOS, RODADAS, VETERANO } from '../configuracao.js';
+import {
+  INIMIGOS,
+  INIMIGOS_AVANCADOS,
+  INVOCADOS,
+  PORTA,
+  RODADAS,
+  VETERANO,
+} from '../configuracao.js';
 import { criarInimigo } from '../entidades/inimigos.js';
 import { MAPAS } from '../mapas.js';
 import { centroDoBloco, listarBlocosLivres } from '../mapa.js';
@@ -13,6 +23,8 @@ const FASE = {
   ANUNCIO: 'anuncio',
   COMBATE: 'combate',
   VITORIA: 'vitoria',
+  PORTA: 'porta',
+  TRAVESSIA: 'travessia',
 };
 
 export class Rodadas {
@@ -20,12 +32,13 @@ export class Rodadas {
     this.numero = 0;
     this.vencidas = 0;
     this.anuncio = '';
+    this.detalheDoAnuncio = ''; // linha menor, abaixo do anúncio
   }
 
   iniciarProxima(jogo) {
     this.numero += 1;
 
-    // Troca de mapa a cada tantas rodadas; depois do último, volta ao primeiro.
+    // Depois do último mapa, volta ao primeiro.
     const indiceDoMapa = Math.floor((this.numero - 1) / RODADAS.rodadasPorMapa) % MAPAS.length;
     jogo.usarMapa(MAPAS[indiceDoMapa]);
     this.blocosLivres = listarBlocosLivres();
@@ -33,11 +46,28 @@ export class Rodadas {
     this.fase = FASE.ANUNCIO;
     this.tempoDaFase = RODADAS.tempoDeAnuncio;
     this.anuncio = `Rodada ${this.numero}`;
+    this.detalheDoAnuncio = jogo.mapa.nome;
 
-    this.aguardando =
-      RODADAS.inimigosNaPrimeira + RODADAS.inimigosAMaisPorRodada * (this.numero - 1);
+    const comuns = RODADAS.inimigosNaPrimeira + RODADAS.inimigosAMaisPorRodada * (this.numero - 1);
+    this.avancados = this.sortearAvancados(); // tipos que ainda vão nascer
+    this.aguardando = comuns + this.avancados.length;
     this.nascimentos = []; // marcas no chão que avisam onde alguém vai nascer
     this.tempoAteProximoGrupo = 0;
+  }
+
+  /**
+   * Decide se a rodada terá inimigos avançados. Devolve uma lista com 1 a 3
+   * vezes o mesmo tipo, ou vazia. Um tipo por rodada evita combinações injustas.
+   */
+  sortearAvancados() {
+    const liberados = Object.keys(INIMIGOS_AVANCADOS).filter(
+      (tipo) => this.numero >= INIMIGOS_AVANCADOS[tipo].rodadaInicial,
+    );
+    if (liberados.length === 0 || Math.random() >= RODADAS.chanceDeAvancados) return [];
+
+    const tipo = liberados[Math.floor(Math.random() * liberados.length)];
+    const quantidade = 1 + Math.floor(Math.random() * RODADAS.maximoDeAvancados);
+    return new Array(quantidade).fill(tipo);
   }
 
   atualizar(dt, jogo) {
@@ -46,12 +76,60 @@ export class Rodadas {
     if (this.fase === FASE.ANUNCIO && this.tempoDaFase <= 0) {
       this.fase = FASE.COMBATE;
       this.anuncio = '';
+      jogo.tocarSom('rodadaComeca');
     } else if (this.fase === FASE.COMBATE) {
       this.atualizarCombate(dt, jogo);
     } else if (this.fase === FASE.VITORIA && this.tempoDaFase <= 0) {
       this.iniciarProxima(jogo);
+    } else if (this.fase === FASE.PORTA) {
+      this.esperarNaPorta(jogo);
+    } else if (this.fase === FASE.TRAVESSIA) {
+      this.atravessar(dt, jogo);
     }
   }
+
+  /* ==================== PORTA ==================== */
+
+  ehUltimaDoMapa() {
+    return this.numero % RODADAS.rodadasPorMapa === 0;
+  }
+
+  estaAtravessando() {
+    return this.fase === FASE.TRAVESSIA;
+  }
+
+  /** De 0 (fechada) a 1 (aberta). O renderizador usa para animar as folhas. */
+  obterAberturaDaPorta() {
+    if (this.fase === FASE.TRAVESSIA) return 1;
+    if (this.fase !== FASE.PORTA) return 0;
+    return Math.min(1, 1 - this.tempoDaFase / PORTA.tempoAbrindo);
+  }
+
+  esperarNaPorta(jogo) {
+    const { jogador } = jogo;
+    const estaEmFrente = Math.abs(jogador.x - PORTA.x) < PORTA.largura / 2;
+    const encostouNoMuro = jogador.y < PORTA.alcance;
+    // A mensagem some para não cobrir o caminho; as setas no chão continuam.
+    if (this.tempoDaFase < PORTA.tempoAbrindo - RODADAS.tempoDaMensagemDaPorta) this.anuncio = '';
+    if (this.obterAberturaDaPorta() < 1 || !estaEmFrente || !encostouNoMuro) return;
+
+    this.fase = FASE.TRAVESSIA;
+    this.tempoDaFase = PORTA.tempoAtravessando;
+    this.anuncio = '';
+    jogo.tocarSom('atravessaPorta');
+  }
+
+  /** O jogador anda sozinho para dentro da porta enquanto a tela escurece. */
+  atravessar(dt, jogo) {
+    jogo.jogador.entrarNaPorta(dt);
+    jogo.escurecimento = 1 - Math.max(0, this.tempoDaFase) / PORTA.tempoAtravessando;
+    if (this.tempoDaFase > 0) return;
+
+    this.iniciarProxima(jogo);
+    jogo.jogador.irParaAEntrada();
+  }
+
+  /* ==================== COMBATE ==================== */
 
   atualizarCombate(dt, jogo) {
     this.tempoAteProximoGrupo -= dt;
@@ -77,11 +155,13 @@ export class Rodadas {
     for (let i = 0; i < quantidade; i++) {
       this.nascimentos.push({
         ...this.sortearPosicao(jogo.jogador),
-        tipo: this.sortearTipo(),
+        // Cada grupo traz no máximo um avançado: o primeiro da lista.
+        tipo: (i === 0 && this.avancados.pop()) || this.sortearTipo(),
         tempoRestante: RODADAS.tempoDeAvisoDoNascimento,
       });
     }
     this.aguardando -= quantidade;
+    if (quantidade > 0) jogo.tocarSom('nascimento');
     this.tempoAteProximoGrupo = RODADAS.tempoEntreGrupos;
   }
 
@@ -90,12 +170,52 @@ export class Rodadas {
       nascimento.tempoRestante -= dt;
       if (nascimento.tempoRestante > 0) continue;
 
-      const ehVeterano = this.numero >= VETERANO.rodadaInicial && Math.random() < VETERANO.chance;
-      jogo.inimigos.push(
-        criarInimigo(nascimento.tipo, nascimento.x, nascimento.y, this.numero, ehVeterano),
-      );
+      jogo.inimigos.push(this.criarDoNascimento(nascimento));
     }
     this.nascimentos = this.nascimentos.filter(({ tempoRestante }) => tempoRestante > 0);
+  }
+
+  criarDoNascimento({ tipo, x, y }) {
+    // Só os comuns viram veteranos.
+    const podeSerVeterano = INIMIGOS[tipo] && this.numero >= VETERANO.rodadaInicial;
+    const ehVeterano = podeSerVeterano && Math.random() < VETERANO.chance;
+    return criarInimigo(tipo, x, y, this.numero, ehVeterano);
+  }
+
+  /** Quantos zumbis ainda cabem na arena, contando os que estão saindo da terra. */
+  contarVagasDeErguidos({ dados }, jogo) {
+    const erguidos = [...jogo.inimigos, ...this.nascimentos].filter(
+      ({ tipo }) => tipo === dados.invocado,
+    );
+    return Math.max(0, dados.maximoDeErguidos - erguidos.length);
+  }
+
+  /** Usado pelo Coveiro. Devolve quantos zumbis começaram a sair da terra. */
+  erguerZumbis(coveiro, jogo) {
+    const { invocado, zumbisPorPazada, distanciaDoTumulo } = coveiro.dados;
+
+    // Em volta do Coveiro, mas nunca em cima do jogador.
+    const DISTANCIA_SEGURA = 40;
+    const lugares = this.blocosLivres
+      .map(({ coluna, linha }) => centroDoBloco(coluna, linha))
+      .filter(
+        ({ x, y }) =>
+          Math.hypot(x - coveiro.x, y - coveiro.y) <= distanciaDoTumulo &&
+          Math.hypot(x - jogo.jogador.x, y - jogo.jogador.y) >= DISTANCIA_SEGURA,
+      );
+    const vagas = this.contarVagasDeErguidos(coveiro, jogo);
+    const quantidade = Math.min(zumbisPorPazada, vagas, lugares.length);
+
+    for (let i = 0; i < quantidade; i++) {
+      // splice tira o lugar da lista, então dois zumbis nunca saem do mesmo buraco.
+      const [lugar] = lugares.splice(Math.floor(Math.random() * lugares.length), 1);
+      this.nascimentos.push({
+        ...lugar,
+        tipo: invocado,
+        tempoRestante: INVOCADOS[invocado].tempoSaindoDaTerra,
+      });
+    }
+    return quantidade;
   }
 
   /** Sorteia um bloco de chão que não esteja perto demais do jogador. */
@@ -133,9 +253,18 @@ export class Rodadas {
   }
 
   vencer(jogo) {
-    this.fase = FASE.VITORIA;
-    this.tempoDaFase = RODADAS.tempoDeVitoria;
-    this.anuncio = 'Rodada vencida';
+    if (this.ehUltimaDoMapa()) {
+      this.fase = FASE.PORTA;
+      this.tempoDaFase = PORTA.tempoAbrindo;
+      this.anuncio = 'Sala concluída';
+      this.detalheDoAnuncio = 'Siga até a porta';
+      jogo.tocarSom('portaAbre');
+    } else {
+      this.fase = FASE.VITORIA;
+      this.tempoDaFase = RODADAS.tempoDeVitoria;
+      this.anuncio = 'Rodada vencida';
+    }
+    jogo.tocarSom('rodadaVencida');
     this.vencidas += 1;
 
     // Nenhuma experiência é perdida, e setas no ar não matam depois da vitória.
@@ -143,6 +272,7 @@ export class Rodadas {
       essencia.foiAtraida = true;
     });
     jogo.projeteis = jogo.projeteis.filter((projetil) => projetil.pertenceAoJogador);
+    jogo.zonas = [];
     jogo.registrarRodadaVencida();
   }
 }

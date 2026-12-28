@@ -3,24 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Abadia dos Esquecidos</title>
-  <meta name="claude:search" content="Jogo 2D de sobrevivência por rodadas em pixel art, com tema medieval sombrio. O jogador se move com WASD, mira com mouse ou setas, atira automaticamente com uma pistola e escolhe melhorias ao subir de nível. Tem tela inicial com abadia ao luar, manual de teclas e três mapas iluminados por tochas: claustro, cripta e capela. É no estilo survivors e roguelite de arena.">
+  <title>Powder &amp; Penance</title>
+  <meta name="claude:search" content="Jogo 2D de sobrevivência por rodadas em pixel art, com tema medieval sombrio. O jogador se move com WASD, mira com mouse ou setas, ataca automaticamente e escolhe melhorias ao subir de nível. Há cinco classes para escolher: cowboy com revólver, guerreiro de machado, lutador, mago e arqueiro. Cada classe tem uma habilidade especial na tecla espaço: laço, giro do machado, passo relâmpago, buraco negro e chuva de flechas. Tem tela inicial com abadia ao luar, manual de teclas e três mapas iluminados por tochas: claustro, cripta e capela. A cada cinco rodadas uma porta se abre e leva ao próximo mapa, e inimigos novos podem aparecer: guardião com escudo, sineiro, coveiro, carrasco, vulto e incensário. É no estilo survivors e roguelite de arena.">
 
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Grenze:wght@500;600&display=swap">
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
 
-  <!-- ===== PAINEL: vida, experiência e informações da partida ===== -->
+  <!-- ===== PAINEL: informações da partida (vida, experiência e poder ficam no HUD) ===== -->
   <header class="painel">
-    <div class="medidor">
-      <span>Vida <b id="texto-vida"></b></span>
-      <div class="barra"><div id="barra-vida" class="preenchimento vida"></div></div>
-    </div>
-    <div class="medidor">
-      <span>Nível <b id="texto-nivel"></b></span>
-      <div class="barra"><div id="barra-experiencia" class="preenchimento experiencia"></div></div>
-    </div>
+    <p>Classe <b id="texto-classe"></b></p>
     <p>Rodada <b id="texto-rodada"></b></p>
     <p>Inimigos <b id="texto-inimigos"></b></p>
     <p>Recorde <b id="texto-recorde"></b></p>
@@ -35,6 +28,22 @@
       <p id="anuncio"></p>
       <p id="nome-do-mapa" class="nome-do-mapa"></p>
     </div>
+
+    <!-- HUD: cabe na parede de baixo da arena, então não cobre a área de luta -->
+    <div id="hud" class="hud">
+      <div class="barra especial">
+        <div id="barra-habilidade" class="preenchimento habilidade"></div>
+        <span><b id="texto-habilidade"></b> <span id="texto-carga"></span></span>
+      </div>
+      <div class="linha-do-hud">
+        <span id="texto-vida"></span>
+        <div class="barras-discretas">
+          <div class="barra"><div id="barra-vida" class="preenchimento vida"></div></div>
+          <div class="barra"><div id="barra-experiencia" class="preenchimento experiencia"></div></div>
+        </div>
+        <span>Nível <span id="texto-nivel"></span></span>
+      </div>
+    </div>
   </main>
 
   <!-- ===== PAISAGEM: fundo animado da tela inicial ===== -->
@@ -43,13 +52,32 @@
   <!-- ===== TELA: menu inicial ===== -->
   <section id="tela-menu" class="tela tela-menu">
     <div class="menu">
-      <h1>Abadia dos Esquecidos</h1>
+      <h1>Powder &amp; Penance</h1>
       <p>Os mortos daqui não descansam. Elimine todos, vença a rodada e veja até onde aguenta.</p>
       <button id="botao-iniciar" class="botao">Iniciar</button>
       <button id="botao-manual" class="botao secundario">Manual</button>
+      <button id="botao-configuracoes" class="botao secundario">Configurações</button>
       <button id="botao-sair" class="botao secundario">Sair do jogo</button>
       <p id="aviso-arquivo" class="aviso" hidden>O navegador bloqueia módulos JavaScript em arquivos abertos com dois cliques. Use a extensão Live Server do VS Code (veja o LEIA-ME.md).</p>
       <p class="aviso aviso-toque">Esta versão precisa de teclado. Os controles de toque virão depois.</p>
+    </div>
+  </section>
+
+  <!-- ===== TELA: escolha de classe (depois de Iniciar) ===== -->
+  <section id="tela-classes" class="tela" hidden>
+    <div class="conteudo">
+      <h2>Escolha sua classe</h2>
+      <div class="baralho">
+        <button id="carta-anterior" class="seta" aria-label="Classe anterior">◀</button>
+        <!-- Preenchido por interface.js com os dados de classes.js -->
+        <div id="carta-de-classe" aria-live="polite"></div>
+        <button id="proxima-carta" class="seta" aria-label="Próxima classe">▶</button>
+      </div>
+      <p><b id="posicao-da-carta"></b>. Troque com <b>A</b> e <b>D</b>, com as setas ou clicando. <b>Enter</b> começa.</p>
+      <div class="acoes">
+        <button id="botao-voltar-das-classes" class="botao secundario">Voltar</button>
+        <button id="botao-jogar" class="botao"></button>
+      </div>
     </div>
   </section>
 
@@ -71,7 +99,7 @@
         <div>
           <div class="grupo-de-teclas"><div class="fileira"><kbd>↑</kbd></div><div class="fileira"><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></div></div>
           <b>Mirar com o teclado</b>
-          <span>A pistola atira sozinha.</span>
+          <span>O ataque é automático.</span>
         </div>
         <div>
           <div class="grupo-de-teclas"><div class="fileira"><kbd>Mouse</kbd></div></div>
@@ -79,14 +107,24 @@
           <span>Parado por 2 segundos, a mira automática assume.</span>
         </div>
         <div>
+          <div class="grupo-de-teclas"><div class="fileira"><kbd id="tecla-no-manual"></kbd></div></div>
+          <b>Usar o poder</b>
+          <span>A barra enche ao derrotar inimigos. Troque a tecla em Configurações.</span>
+        </div>
+        <div>
           <div class="grupo-de-teclas"><div class="fileira"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div></div>
           <b>Escolher melhoria</b>
-          <span>Ao subir de nível. O clique também funciona.</span>
+          <span>Ao subir de nível.</span>
         </div>
         <div>
           <div class="grupo-de-teclas"><div class="fileira"><kbd>P</kbd> <kbd>Esc</kbd></div></div>
           <b>Pausar</b>
           <span>É na pausa que se abandona a partida.</span>
+        </div>
+        <div>
+          <div class="grupo-de-teclas"><div class="fileira"><kbd>A</kbd> <kbd>D</kbd></div><div class="fileira"><kbd>←</kbd> <kbd>→</kbd></div></div>
+          <b>Trocar a carta de classe</b>
+          <span>Enter começa com a classe da carta.</span>
         </div>
       </div>
 
@@ -94,6 +132,41 @@
       <ul id="conteudo-inimigos" class="bestiario" role="tabpanel" aria-labelledby="aba-inimigos" hidden></ul>
 
       <button id="botao-fechar-manual" class="botao">Voltar</button>
+    </div>
+  </section>
+
+  <!-- ===== TELA: configurações (abre do menu ou da pausa) ===== -->
+  <section id="tela-configuracoes" class="tela tela-fechada" hidden>
+    <div class="conteudo">
+      <h2>Configurações</h2>
+      <div class="volumes">
+        <label id="nome-musica" for="volume-musica">Música</label>
+        <input id="volume-musica" type="range" min="0" max="100" step="5">
+        <output id="valor-musica" for="volume-musica"></output>
+        <button id="mudo-musica" class="botao-pequeno" aria-labelledby="mudo-musica nome-musica"></button>
+        <label id="nome-efeitos" for="volume-efeitos">Efeitos</label>
+        <input id="volume-efeitos" type="range" min="0" max="100" step="5">
+        <output id="valor-efeitos" for="volume-efeitos"></output>
+        <button id="mudo-efeitos" class="botao-pequeno" aria-labelledby="mudo-efeitos nome-efeitos"></button>
+      </div>
+      <div class="linha-de-tecla">
+        <b>Tecla do poder</b>
+        <button id="botao-tecla-do-poder" class="botao-pequeno"></button>
+        <p id="aviso-da-tecla" class="aviso" role="status"></p>
+      </div>
+      <p id="titulo-do-laco"><b>Direção do Laço da Classic</b></p>
+      <div class="opcoes duas-opcoes" role="group" aria-labelledby="titulo-do-laco">
+        <button class="carta" data-preferencia="direcaoDoLaco" data-valor="mira">
+          <b>Mira manual</b>
+          <span>Vai para onde você aponta com o mouse ou as setas. Se parou de apontar, vale a última direção.</span>
+        </button>
+        <button class="carta" data-preferencia="direcaoDoLaco" data-valor="movimento">
+          <b>Direção do movimento</b>
+          <span>Vai para onde você está andando. Parado, vale a última direção em que andou.</span>
+        </button>
+      </div>
+      <p>As escolhas ficam salvas neste navegador.</p>
+      <button id="botao-fechar-configuracoes" class="botao">Voltar</button>
     </div>
   </section>
 
@@ -121,6 +194,7 @@
       <h2>Pausado</h2>
       <button id="botao-continuar" class="botao">Continuar</button>
       <button id="botao-manual-na-pausa" class="botao secundario">Manual</button>
+      <button id="botao-configuracoes-na-pausa" class="botao secundario">Configurações</button>
       <button id="botao-abandonar" class="botao secundario">Sair para a tela inicial</button>
     </div>
   </section>
@@ -131,6 +205,7 @@
       <h2>Você foi esquecido</h2>
       <p id="resumo-partida"></p>
       <button id="botao-reiniciar" class="botao">Tentar de novo</button>
+      <button id="botao-trocar-classe" class="botao secundario">Trocar de classe</button>
       <button id="botao-menu-no-fim" class="botao secundario">Sair para a tela inicial</button>
     </div>
   </section>

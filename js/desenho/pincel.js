@@ -112,8 +112,11 @@ export function criarRuido(semente, periodo = 64) {
   };
 }
 
-/** Transforma um desenho de polígonos em pixel art com volume. */
-export function finalizarArte(canvas) {
+/**
+ * Transforma um desenho de polígonos em pixel art com volume. A cor do contorno
+ * só precisa mudar em personagens escuros, que sumiriam no cenário.
+ */
+export function finalizarArte(canvas, corDoContorno = COR_DO_CONTORNO) {
   const { width: largura, height: altura } = canvas;
   const contexto = canvas.getContext('2d');
   const imagem = contexto.getImageData(0, 0, largura, altura);
@@ -134,7 +137,7 @@ export function finalizarArte(canvas) {
       if (!temCor(x, y)) {
         const encostaNoDesenho =
           temCor(x - 1, y) || temCor(x + 1, y) || temCor(x, y - 1) || temCor(x, y + 1);
-        pixels.set(encostaNoDesenho ? [...COR_DO_CONTORNO, 255] : [0, 0, 0, 0], posicao);
+        pixels.set(encostaNoDesenho ? [...corDoContorno, 255] : [0, 0, 0, 0], posicao);
         continue;
       }
 

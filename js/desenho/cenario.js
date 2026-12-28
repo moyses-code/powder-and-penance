@@ -5,7 +5,7 @@
  * tela. As medidas deste arquivo estão em pixels de arte (ver DENSIDADE).
  */
 
-import { ALTURA_ARENA, ALTURA_DA_FACHADA, ARENA, LARGURA_ARENA } from '../configuracao.js';
+import { ALTURA_ARENA, ALTURA_DA_FACHADA, ARENA, LARGURA_ARENA, PORTA } from '../configuracao.js';
 import {
   DENSIDADE,
   ajustarBrilho,
@@ -35,7 +35,10 @@ const PINTURAS_DE_PISO = {
   capela: pintarCapela,
 };
 
-/** Devolve a imagem do mapa e a lista de tochas, em unidades do jogo. */
+/**
+ * Devolve a imagem do mapa, a porta fechada recortada dela (para o renderizador
+ * abrir as folhas) e a lista de tochas, em unidades do jogo.
+ */
 export function criarCenario(mapa) {
   const canvas = criarCanvas(LARGURA, ALTURA);
   // Reúne o que todas as etapas usam, para não repetir cinco argumentos.
@@ -60,7 +63,7 @@ export function criarCenario(mapa) {
     x: x / DENSIDADE,
     y: (BASE_DA_FACHADA - 46 - TOPO_DA_ARENA) / DENSIDADE,
   }));
-  return { imagem: canvas, tochas };
+  return { imagem: canvas, portaFechada: recortarPorta(canvas), tochas };
 }
 
 /* ==================== CHÃO ==================== */
@@ -483,6 +486,16 @@ function pintarPortal({ contexto, cores }) {
   }
   pintar(contexto, '#120e10', CENTRO.x - 1, base - 64, 2, 64);
   contexto.restore();
+}
+
+function recortarPorta(imagemDoMapa) {
+  const largura = PORTA.largura * DENSIDADE;
+  const altura = PORTA.altura * DENSIDADE;
+  const x = PORTA.x * DENSIDADE - largura / 2;
+  const y = TOPO_DA_ARENA + (PORTA.base - PORTA.altura) * DENSIDADE;
+  const porta = criarCanvas(largura, altura);
+  porta.getContext('2d').drawImage(imagemDoMapa, -x, -y);
+  return porta;
 }
 
 function pintarColuna({ contexto, cores }, x) {

@@ -9,16 +9,29 @@ import {
   ALTURA_DA_FACHADA,
   ALTURA_VISIVEL,
   ARENA,
+  INVOCADOS,
   LARGURA_ARENA,
+  PORTA,
   RODADAS,
 } from '../configuracao.js';
-import { ACAO } from '../entidades/inimigos.js';
+import { ACAO } from '../entidades/inimigoBase.js';
+import { DURACAO_DO_SOM } from '../entidades/inimigosAvancados.js';
 import { MODO_DE_MIRA } from '../entrada.js';
-import { ESTADO } from '../jogo.js';
+import { DURACAO_DA_EXPLOSAO, ESTADO } from '../jogo.js';
 import { Escuridao, criarNevoa, desenharBrilho, desenharNevoa } from './atmosfera.js';
 import { criarCenario } from './cenario.js';
+import {
+  desenharAlcanceDoSalto,
+  desenharAlvoDaChuva,
+  desenharBrilhoDaZona,
+  desenharCameraLenta,
+  desenharHabilidadeEmUso,
+  desenharRaio,
+  desenharTontura,
+  desenharZonaDaHabilidade,
+} from './habilidades.js';
 import { criarObjetos } from './objetos.js';
-import { DENSIDADE, formar, pintar } from './pincel.js';
+import { DENSIDADE, formar, pintar, tracarArcoGotico } from './pincel.js';
 import { ARMAS, OLHOS, SPRITES } from './sprites.js';
 
 const CORES = {
@@ -29,6 +42,17 @@ const CORES = {
   sombra: 'rgb(0 0 0 / 40%)',
   olhos: '#ff8a3c',
   olhosDeVeterano: '#d65cff',
+  olhosDeZumbi: '#b8ff8a',
+  terra: '#5f452f',
+  terraClara: '#8a6846',
+  fervor: '#ffd76a', // reforço do Sineiro
+};
+
+const APARENCIA_DOS_PROJETEIS = {
+  bala: { cor: '#fff1c4', brilho: '#ff9a4a', raioDoBrilho: 9, comprimento: 6 },
+  flecha: { cor: '#e8d9b0', brilho: '#c9e29a', raioDoBrilho: 7, comprimento: 14 },
+  magia: { cor: '#7fe0ff', brilho: '#4aa8ff', raioDoBrilho: 22, comprimento: 8 },
+  seta: { cor: '#ff9a4a', brilho: '#ff9a4a', raioDoBrilho: 13, comprimento: 11 }, // Besteiro
 };
 
 const TODA_A_TELA = {
@@ -52,10 +76,11 @@ export class Renderizador {
 
   /** Pinta o mapa novo e guarda tudo que depende dele. */
   prepararMapa(mapa) {
-    const { imagem, tochas } = criarCenario(mapa);
+    const { imagem, portaFechada, tochas } = criarCenario(mapa);
     const imagensDosObjetos = criarObjetos(mapa.cores);
     this.mapaPreparado = mapa;
     this.cenario = imagem;
+    this.portaFechada = portaFechada;
     this.nevoa = criarNevoa(mapa.cores.nevoa);
     this.objetos = [];
 
@@ -87,13 +112,21 @@ export class Renderizador {
     contexto.imageSmoothingEnabled = false;
     // Daqui em diante usamos as unidades do jogo, com (0, 0) no canto da arena.
     contexto.scale(DENSIDADE, DENSIDADE);
-    contexto.translate(0, ALTURA_DA_FACHADA);
+    const canto = jogo.camera.obterCanto();
+    contexto.scale(jogo.camera.zoom, jogo.camera.zoom);
+    contexto.translate(-canto.x, -canto.y);
     this.aplicarTremor(jogo);
 
     // 1. Chão e tudo que fica sobre ele
     contexto.drawImage(this.cenario, 0, -ALTURA_DA_FACHADA, LARGURA_ARENA, ALTURA_VISIVEL);
-    jogo.rodadas.nascimentos.forEach((nascimento) => this.desenharNascimento(nascimento));
+    this.desenharPorta(jogo.rodadas.obterAberturaDaPorta());
+    jogo.rodadas.nascimentos
+      .filter(({ tipo }) => !INVOCADOS[tipo])
+      .forEach((nascimento) => this.desenharNascimento(nascimento));
+    jogo.zonas.forEach((zona) => this.desenharZona(zona));
     jogo.inimigos.forEach((inimigo) => this.desenharAvisoDeAtaque(inimigo));
+    const { habilidadeEmUso } = jogo.jogador;
+    if (habilidadeEmUso?.tipo === 'preparoDaChuva') desenharAlvoDaChuva(contexto, habilidadeEmUso);
 
     // 2. Personagens e objetos
     this.desenharPersonagensEObjetos(jogo);
@@ -103,12 +136,22 @@ export class Renderizador {
     desenharNevoa(contexto, this.nevoa, TODA_A_TELA, this.tempo, 7, 0.2);
     desenharNevoa(contexto, this.nevoa, TODA_A_TELA, this.tempo, -4, 0.14);
     this.desenharEscuridao(jogo);
+    const estaEmCameraLenta = (habilidadeEmUso?.ritmoDoMundo ?? 1) < 1;
+    if (estaEmCameraLenta) desenharCameraLenta(contexto, TODA_A_TELA);
+    if (estaEmCameraLenta) desenharAlcanceDoSalto(contexto, jogo.jogador);
 
     // 4. O que brilha no escuro
     this.chamas.forEach((chama, indice) => this.desenharChama(chama, indice));
+    this.desenharConviteDaPorta(jogo.rodadas.obterAberturaDaPorta());
     jogo.inimigos.forEach((inimigo) => this.desenharOlhos(inimigo));
     jogo.essencias.forEach((essencia) => this.desenharEssencia(essencia));
     jogo.projeteis.forEach((projetil) => this.desenharProjetil(projetil));
+    jogo.explosoes.forEach((explosao) => this.desenharExplosao(explosao));
+    jogo.zonas.forEach((zona) => desenharBrilhoDaZona(contexto, zona));
+    jogo.raios.forEach((raio) => desenharRaio(contexto, raio));
+    desenharHabilidadeEmUso(contexto, jogo.jogador, this.tempo);
+    // Redesenhado aqui para o véu da câmera lenta não cobrir o jogador.
+    if (estaEmCameraLenta) this.desenharJogador(jogo.jogador);
     this.desenharMira(jogo);
     contexto.restore();
 
@@ -131,6 +174,85 @@ export class Renderizador {
     pintar(this.contexto, cor, 0, 0, canvas.width, canvas.height);
   }
 
+  /* ==================== PORTA ==================== */
+
+  /** Corredor iluminado atrás das duas folhas, que se recolhem para os lados. */
+  desenharPorta(abertura) {
+    if (abertura === 0) return;
+    const { contexto, portaFechada } = this;
+    const { x, base, largura, altura } = PORTA;
+    const esquerda = x - largura / 2;
+    const topo = base - altura;
+
+    contexto.save();
+    tracarArcoGotico(contexto, x, base, largura, altura);
+    contexto.clip();
+
+    pintar(contexto, '#0b0a10', esquerda, topo, largura, altura);
+    const luz = contexto.createLinearGradient(0, base, 0, topo);
+    luz.addColorStop(0, 'rgb(255 200 120 / 85%)');
+    luz.addColorStop(0.55, 'rgb(255 160 80 / 25%)');
+    luz.addColorStop(1, 'rgb(255 160 80 / 0%)');
+    pintar(contexto, luz, esquerda, topo, largura, altura);
+    // Degraus que sobem para a próxima sala
+    for (let degrau = 0; degrau < 4; degrau++) {
+      const larguraDoDegrau = largura - 8 - degrau * 7;
+      const y = base - 3 - degrau * 4;
+      pintar(contexto, 'rgb(20 14 16 / 70%)', x - larguraDoDegrau / 2, y, larguraDoDegrau, 1.5);
+    }
+
+    // Cada folha é metade da porta fechada, cada vez mais estreita.
+    const metadeDaImagem = portaFechada.width / 2;
+    const larguraDaFolha = (largura / 2) * (1 - abertura * 0.8);
+    contexto.drawImage(
+      portaFechada,
+      0,
+      0,
+      metadeDaImagem,
+      portaFechada.height,
+      esquerda,
+      topo,
+      larguraDaFolha,
+      altura,
+    );
+    contexto.drawImage(
+      portaFechada,
+      metadeDaImagem,
+      0,
+      metadeDaImagem,
+      portaFechada.height,
+      x + largura / 2 - larguraDaFolha,
+      topo,
+      larguraDaFolha,
+      altura,
+    );
+    contexto.restore();
+  }
+
+  /** Luz que sai da porta e setas no chão, para o jogador saber aonde ir. */
+  desenharConviteDaPorta(abertura) {
+    if (abertura === 0) return;
+    const { contexto } = this;
+    const { x, base } = PORTA;
+    desenharBrilho(contexto, '#ffc878', x, base, 62, 0.55 * abertura);
+
+    for (let i = 0; i < 3; i++) {
+      const y = base + 16 + i * 9;
+      // O brilho sobe de uma seta para a outra, em direção à porta.
+      const pulso = 0.5 + 0.5 * Math.sin(this.tempo * 5 + i * 1.2);
+      contexto.globalAlpha = abertura * (0.25 + 0.65 * pulso);
+      formar(contexto, '#ffe3a1', [
+        [x, y - 4],
+        [x + 7, y + 2],
+        [x + 7, y + 4.5],
+        [x, y - 1.5],
+        [x - 7, y + 4.5],
+        [x - 7, y + 2],
+      ]);
+    }
+    contexto.globalAlpha = 1;
+  }
+
   /* ==================== PERSONAGENS E OBJETOS ==================== */
 
   /** Quem está mais embaixo na tela está mais perto, então vem na frente. */
@@ -145,6 +267,12 @@ export class Renderizador {
         base: inimigo.y + PES,
         desenhar: () => this.desenharInimigo(inimigo),
       })),
+      ...jogo.rodadas.nascimentos
+        .filter(({ tipo }) => INVOCADOS[tipo])
+        .map((nascimento) => ({
+          base: nascimento.y + PES,
+          desenhar: () => this.desenharSaidaDaTerra(nascimento),
+        })),
       { base: jogo.jogador.y + PES, desenhar: () => this.desenharJogador(jogo.jogador) },
     ];
 
@@ -161,22 +289,178 @@ export class Renderizador {
     // Pisca enquanto está invulnerável.
     const estaPiscando = Math.floor(jogador.tempoInvulneravel * 12) % 2 === 1;
     this.contexto.globalAlpha = estaPiscando ? 0.4 : 1;
-    this.desenharCorpo(SPRITES.jogador.normal, jogador, jogador.anguloDaMira, jogador.estaAndando);
-    this.desenharArma(ARMAS.jogador, jogador, jogador.anguloDaMira);
+    const quadros = SPRITES[jogador.classe.id].normal;
+    this.desenharCorpo(quadros, jogador, jogador.anguloDaMira, jogador.estaAndando);
+    if (jogador.classe.id === 'martialArtist') {
+      this.desenharSocoOuChute(jogador);
+    } else {
+      this.desenharArma(ARMAS[jogador.classe.id], jogador, this.calcularAnguloDaArma(jogador));
+    }
     this.contexto.globalAlpha = 1;
+    if (jogador.tempoDoGolpe > 0) this.desenharRastroDoGolpe(jogador);
+  }
+
+  /** De 0 (golpe começou) a 1 (terminou). */
+  calcularProgressoDoGolpe(jogador) {
+    return 1 - jogador.tempoDoGolpe / jogador.classe.ataque.duracaoDoMovimento;
+  }
+
+  /** O machado varre o arco do golpe; as outras armas só apontam para a mira. */
+  calcularAnguloDaArma(jogador) {
+    const { habilidadeEmUso } = jogador;
+    if (habilidadeEmUso?.tipo === 'giro') return habilidadeEmUso.angulo;
+    if (habilidadeEmUso?.tipo === 'preparoDaChuva') return -Math.PI / 2; // para o céu
+
+    if (!jogador.usaGolpe()) return jogador.anguloDaMira;
+
+    const lado = Math.cos(jogador.anguloDaMira) < 0 ? -1 : 1;
+    const anguloDeDescanso = jogador.anguloDaMira - lado * 0.9;
+    if (jogador.tempoDoGolpe === 0) return anguloDeDescanso;
+
+    const varredura = (this.calcularProgressoDoGolpe(jogador) - 0.5) * jogador.aberturaDoGolpe;
+    return jogador.anguloDaMira + lado * varredura;
+  }
+
+  /** Alterna soco e chute; o membro estica e volta. */
+  desenharSocoOuChute(jogador) {
+    const estaGolpeando = jogador.tempoDoGolpe > 0;
+    const ehChute = estaGolpeando && jogador.quantidadeDeGolpes % 3 === 0;
+    const membro = ehChute ? ARMAS.perna : ARMAS.punho;
+    // O seno sobe de 0 a 1 e volta a 0 no fim do movimento.
+    const extensao = estaGolpeando
+      ? Math.sin(this.calcularProgressoDoGolpe(jogador) * Math.PI) * 10
+      : 0;
+    const posicao = {
+      x: jogador.x + Math.cos(jogador.anguloDaMira) * extensao,
+      y: jogador.y + Math.sin(jogador.anguloDaMira) * extensao,
+    };
+    this.desenharArma(membro, posicao, jogador.anguloDaMira);
+  }
+
+  /** Meia-lua clara que mostra a área atingida. */
+  desenharRastroDoGolpe(jogador) {
+    const { contexto } = this;
+    const inicio = jogador.anguloDaMira - jogador.aberturaDoGolpe / 2;
+    const fim = jogador.anguloDaMira + jogador.aberturaDoGolpe / 2;
+    const raio = jogador.alcanceDoGolpe;
+
+    contexto.save();
+    contexto.globalAlpha = 0.45 * (1 - this.calcularProgressoDoGolpe(jogador));
+    contexto.fillStyle = CORES.tiro;
+    contexto.beginPath();
+    contexto.arc(jogador.x, jogador.y, raio, inicio, fim);
+    contexto.arc(jogador.x, jogador.y, raio * 0.62, fim, inicio, true);
+    contexto.fill();
+    contexto.restore();
   }
 
   desenharInimigo(inimigo) {
     const versoes = SPRITES[inimigo.tipo];
     let quadros = inimigo.ehVeterano ? versoes.veterano : versoes.normal;
     if (inimigo.tempoPiscando > 0) quadros = versoes.atingido;
+    if (inimigo.estaDerrubado()) {
+      this.desenharCaido(quadros[0], inimigo);
+      return;
+    }
 
+    // Um Vulto que ainda não pode ser ferido aparece transparente.
+    this.contexto.globalAlpha = inimigo.podeSerFerido() ? 1 : 0.38;
     const estaAndando = inimigo.acao === ACAO.PERSEGUIR;
     this.desenharCorpo(quadros, inimigo, inimigo.angulo, estaAndando);
 
     const arma = ARMAS[inimigo.tipo];
-    if (arma) this.desenharArma(arma, inimigo, inimigo.angulo);
-    if (inimigo.acao === ACAO.ATORDOADO) this.desenharAtordoamento(inimigo);
+    if (arma) this.desenharArma(arma, inimigo, this.calcularAnguloDaArmaDoInimigo(inimigo));
+    this.contexto.globalAlpha = 1;
+
+    const estaPreso = inimigo.tipo === 'carrasco' && inimigo.acao === ACAO.RECUPERAR;
+    if (inimigo.acao === ACAO.ATORDOADO || estaPreso) this.desenharAtordoamento(inimigo);
+    if (inimigo.tempoDeFervor > 0) this.desenharFervor(inimigo);
+    if (inimigo.tempoDoSom > 0) this.desenharBadalada(inimigo);
+  }
+
+  /** Deitado de lado no chão, sem a arma. */
+  desenharCaido(imagem, inimigo) {
+    const { contexto } = this;
+    const largura = imagem.width / DENSIDADE;
+    const altura = imagem.height / DENSIDADE;
+    const lado = Math.cos(inimigo.angulo) < 0 ? -1 : 1;
+    contexto.save();
+    contexto.translate(arredondar(inimigo.x), arredondar(inimigo.y) + 4);
+    contexto.scale(lado, 1);
+    contexto.rotate(-Math.PI / 2);
+    contexto.drawImage(imagem, -largura / 2, -altura / 2, largura, altura);
+    contexto.restore();
+    desenharTontura(contexto, inimigo, this.tempo);
+  }
+
+  /** Quase todas apontam para o alvo; escudo, cutelo, pá e incensário têm pose própria. */
+  calcularAnguloDaArmaDoInimigo(inimigo) {
+    const { tipo, acao, angulo } = inimigo;
+    const lado = Math.cos(angulo) < 0 ? -1 : 1;
+    const paraBaixo = lado > 0 ? 0 : Math.PI;
+
+    if (tipo === 'carrasco') {
+      if (acao === ACAO.PREPARAR) return paraBaixo - lado * 1.9; // erguido
+      if (acao === ACAO.RECUPERAR) return paraBaixo + lado * 0.75; // preso no chão
+      return paraBaixo - lado * 0.9; // no ombro
+    }
+    if (tipo === 'guardiao' && acao === ACAO.RECUPERAR) return angulo + lado * 1.5; // caído
+    if (tipo === 'coveiro') return paraBaixo + lado * this.calcularAnguloDaPa(inimigo);
+    if (tipo === 'incensario') return paraBaixo + Math.sin(this.tempo * 5) * 0.7; // balança
+    return angulo;
+  }
+
+  /**
+   * A pá descansa no ombro, passa por cima da cabeça e bate no chão no instante
+   * em que os zumbis começam a sair. Depois volta para o ombro.
+   */
+  calcularAnguloDaPa({ acao, tempoDaAcao, dados }) {
+    const { noOmbro, noChao } = ARMAS.coveiro.poses;
+    const DURACAO_DA_DESCIDA = 0.24;
+    const DURACAO_DA_VOLTA = 0.26;
+    const IMPULSO = 0.22; // recuo antes do golpe, em radianos
+
+    if (acao === ACAO.PREPARAR) {
+      const tempoDeImpulso = dados.tempoPreparando - DURACAO_DA_DESCIDA;
+      const puxada = Math.min(1, (dados.tempoPreparando - tempoDaAcao) / tempoDeImpulso);
+      const inicio = noOmbro - IMPULSO * puxada;
+      const descida = Math.max(0, 1 - tempoDaAcao / DURACAO_DA_DESCIDA);
+      // Ao cubo: começa devagar e chega ao chão com força.
+      return inicio + (noChao - inicio) * descida ** 3;
+    }
+    if (acao === ACAO.RECUPERAR) {
+      const volta = Math.max(0, 1 - tempoDaAcao / DURACAO_DA_VOLTA);
+      return noChao + (noOmbro - noChao) * volta;
+    }
+    return noOmbro;
+  }
+
+  /** Duas setas douradas sobre quem ouviu o sino. */
+  desenharFervor({ x, y, tipo }) {
+    const alturaDoSprite = SPRITES[tipo].normal[0].height / DENSIDADE;
+    const topo = y + 2 - alturaDoSprite + Math.sin(this.tempo * 8 + x) * 1;
+    for (const altura of [0, 3.5]) {
+      formar(this.contexto, CORES.fervor, [
+        [x, topo + altura],
+        [x + 3.5, topo + altura + 3],
+        [x, topo + altura + 1.5],
+        [x - 3.5, topo + altura + 3],
+      ]);
+    }
+  }
+
+  /** Anel dourado que mostra até onde o sino alcança. */
+  desenharBadalada({ x, y, tempoDoSom, dados }) {
+    const { contexto } = this;
+    const progresso = 1 - tempoDoSom / DURACAO_DO_SOM;
+    contexto.save();
+    contexto.globalAlpha = 0.7 * (1 - progresso);
+    contexto.strokeStyle = CORES.fervor;
+    contexto.lineWidth = 2;
+    contexto.beginPath();
+    contexto.arc(x, y, dados.alcanceDoSino * progresso, 0, Math.PI * 2);
+    contexto.stroke();
+    contexto.restore();
   }
 
   /** Sombra e sprite, espelhado conforme o lado para onde o corpo olha. */
@@ -205,10 +489,11 @@ export class Renderizador {
     return Math.floor((corpo.x + corpo.y) / distanciaPorQuadro) % quantidade;
   }
 
-  desenharArma({ imagem, cabo }, corpo, angulo) {
+  desenharArma({ imagem, cabo, apoio = { x: 0, y: 0 } }, corpo, angulo) {
     const { contexto } = this;
     contexto.save();
-    contexto.translate(arredondar(corpo.x), arredondar(corpo.y) - 3);
+    const lado = Math.cos(corpo.angulo ?? angulo) < 0 ? -1 : 1;
+    contexto.translate(arredondar(corpo.x) + lado * apoio.x, arredondar(corpo.y) - 3 + apoio.y);
     contexto.rotate(angulo);
     // Apontando para a esquerda a arma ficaria de cabeça para baixo.
     if (Math.cos(angulo) < 0) contexto.scale(1, -1);
@@ -224,11 +509,14 @@ export class Renderizador {
 
   desenharOlhos(inimigo) {
     const olhos = OLHOS[inimigo.tipo];
+    // O rosto do Coveiro é só escuridão; e quem está caído não olha para ninguém.
+    if (!olhos || inimigo.estaDerrubado()) return;
     const sprite = SPRITES[inimigo.tipo].normal[0];
     const lado = Math.cos(inimigo.angulo) < 0 ? -1 : 1;
     const x = inimigo.x + (lado * (olhos.x - sprite.width / 2)) / DENSIDADE;
     const y = inimigo.y + 7 + (olhos.y - sprite.height) / DENSIDADE;
-    const cor = inimigo.ehVeterano ? CORES.olhosDeVeterano : CORES.olhos;
+    let cor = inimigo.ehVeterano ? CORES.olhosDeVeterano : CORES.olhos;
+    if (inimigo.tipo === 'zumbi') cor = CORES.olhosDeZumbi;
     desenharBrilho(this.contexto, cor, x, y, inimigo.ehVeterano ? 9 : 5, 0.5);
   }
 
@@ -246,11 +534,18 @@ export class Renderizador {
 
   /** Marca no chão mostrando por onde vem a investida ou a seta. */
   desenharAvisoDeAtaque(inimigo) {
-    if (inimigo.acao !== ACAO.PREPARAR) return;
+    // No Coveiro, quem avisa é a própria pá, que é puxada antes de descer.
+    if (inimigo.acao !== ACAO.PREPARAR || inimigo.tipo === 'coveiro') return;
+
+    if (inimigo.tipo === 'carrasco') {
+      this.desenharAvisoDaOnda(inimigo);
+      return;
+    }
 
     const { contexto } = this;
-    const ehInvestida = inimigo.tipo === 'lanceiro';
-    const comprimento = ehInvestida ? 140 : 90;
+    const { velocidadeDaInvestida, tempoInvestindo } = inimigo.dados;
+    const ehInvestida = velocidadeDaInvestida !== undefined;
+    const comprimento = ehInvestida ? velocidadeDaInvestida * tempoInvestindo : 90;
     const largura = ehInvestida ? inimigo.raio * 2 : 1.5;
 
     contexto.save();
@@ -260,6 +555,73 @@ export class Renderizador {
     degrade.addColorStop(0, 'rgb(255 154 74 / 75%)');
     degrade.addColorStop(1, 'rgb(255 154 74 / 0%)');
     pintar(contexto, degrade, 0, -largura / 2, comprimento, largura);
+    contexto.restore();
+  }
+
+  /** Área que a onda do Carrasco vai cobrir, mais forte perto do golpe. */
+  desenharAvisoDaOnda({ x, y, dados, tempoDaAcao }) {
+    const { contexto } = this;
+    const progresso = 1 - tempoDaAcao / dados.tempoPreparando;
+    contexto.save();
+    contexto.fillStyle = CORES.perigo;
+    contexto.strokeStyle = CORES.perigo;
+    contexto.lineWidth = 1.5;
+    contexto.globalAlpha = 0.16;
+    contexto.beginPath();
+    contexto.arc(x, y, dados.alcanceDaOnda * progresso, 0, Math.PI * 2);
+    contexto.fill();
+    contexto.globalAlpha = 0.6;
+    contexto.beginPath();
+    contexto.arc(x, y, dados.alcanceDaOnda, 0, Math.PI * 2);
+    contexto.stroke();
+    contexto.restore();
+  }
+
+  desenharZona(zona) {
+    if (zona.tipo === 'brasa') this.desenharBrasa(zona);
+    else if (zona.tipo === 'onda') this.desenharOnda(zona);
+    else desenharZonaDaHabilidade(this.contexto, zona);
+  }
+
+  /** Mancha queimada com chamas baixas, que somem no fim. */
+  desenharBrasa({ x, y, raio, tempoRestante }) {
+    const { contexto } = this;
+    const forca = Math.min(1, tempoRestante / 0.8);
+    contexto.save();
+    contexto.globalAlpha = 0.55 * forca;
+    contexto.fillStyle = '#3a1410';
+    contexto.beginPath();
+    contexto.ellipse(x, y, raio, raio * 0.7, 0, 0, Math.PI * 2);
+    contexto.fill();
+
+    contexto.globalAlpha = forca;
+    for (let i = 0; i < 3; i++) {
+      const chamaX = x + (i - 1) * raio * 0.55;
+      const altura = 5 + this.oscilar(i + x) * 2 + (i === 1 ? 2 : 0);
+      formar(contexto, i === 1 ? '#ffd27a' : CORES.perigo, [
+        [chamaX - 2, y + 1],
+        [chamaX + this.oscilar(i), y - altura],
+        [chamaX + 2, y + 1],
+      ]);
+    }
+    contexto.restore();
+    desenharBrilho(contexto, CORES.perigo, x, y, raio * 2, 0.35 * forca);
+  }
+
+  desenharOnda({ x, y, raio, alcance }) {
+    const { contexto } = this;
+    contexto.save();
+    contexto.globalAlpha = 1 - 0.6 * (raio / alcance);
+    for (const [cor, espessura, recuo] of [
+      [CORES.perigo, 4, 0],
+      [CORES.tiro, 1.5, 3],
+    ]) {
+      contexto.strokeStyle = cor;
+      contexto.lineWidth = espessura;
+      contexto.beginPath();
+      contexto.arc(x, y, Math.max(0, raio - recuo), 0, Math.PI * 2);
+      contexto.stroke();
+    }
     contexto.restore();
   }
 
@@ -275,6 +637,47 @@ export class Renderizador {
       contexto.stroke();
     }
     desenharBrilho(contexto, CORES.perigo, x, y + 4, 18, 0.5 * (1 - proporcao));
+  }
+
+  /**
+   * Zumbi saindo do buraco: a terra se abre, os braços e a cabeça aparecem e o
+   * corpo sobe. O recorte (clip) esconde o que ainda está abaixo do chão.
+   */
+  desenharSaidaDaTerra({ x, y, tipo, tempoRestante }) {
+    const { contexto } = this;
+    const progresso = 1 - tempoRestante / INVOCADOS[tipo].tempoSaindoDaTerra;
+    const abertura = Math.min(1, progresso / 0.25);
+    const subida = Math.max(0, (progresso - 0.2) / 0.8);
+    const chao = y + 6;
+
+    // Buraco escuro
+    contexto.fillStyle = '#17100c';
+    contexto.beginPath();
+    contexto.ellipse(x, chao, 10 * abertura, 4 * abertura, 0, 0, Math.PI * 2);
+    contexto.fill();
+
+    // Corpo, tremendo enquanto faz força
+    const imagem = SPRITES[tipo].normal[0];
+    const largura = imagem.width / DENSIDADE;
+    const altura = imagem.height / DENSIDADE;
+    const tremor = Math.sin(this.tempo * 40 + x) * 0.6 * (1 - subida);
+    contexto.save();
+    contexto.beginPath();
+    contexto.rect(x - largura, chao + 1 - altura * 2, largura * 2, altura * 2);
+    contexto.clip();
+    const topo = chao + 1 - altura * subida;
+    contexto.drawImage(imagem, x - largura / 2 + tremor, topo, largura, altura);
+    contexto.restore();
+
+    // Torrões na frente do buraco, empurrados para fora
+    for (let i = 0; i < 7; i++) {
+      const lado = (i - 3) / 3; // de -1 a 1
+      const torraoX = x + lado * 11 * abertura;
+      const torraoY = chao + (1 - Math.abs(lado)) * 4 * abertura;
+      const tamanho = (i % 2 === 0 ? 4 : 3) * abertura;
+      const cor = i % 2 === 0 ? CORES.terra : CORES.terraClara;
+      pintar(contexto, cor, torraoX - tamanho / 2, torraoY - tamanho / 2, tamanho, tamanho * 0.8);
+    }
   }
 
   /* ==================== LUZ E EFEITOS ==================== */
@@ -346,17 +749,56 @@ export class Renderizador {
 
   desenharProjetil(projetil) {
     const { contexto } = this;
-    const { pertenceAoJogador: doJogador } = projetil;
-    const cor = doJogador ? CORES.tiro : CORES.perigo;
-    desenharBrilho(contexto, CORES.perigo, projetil.x, projetil.y, doJogador ? 9 : 13, 0.6);
+    const aparencia = APARENCIA_DOS_PROJETEIS[projetil.aparencia];
+    desenharBrilho(contexto, aparencia.brilho, projetil.x, projetil.y, aparencia.raioDoBrilho, 0.6);
 
     contexto.save();
     contexto.translate(projetil.x, projetil.y);
     contexto.rotate(projetil.obterAngulo());
     contexto.globalAlpha = 0.45;
-    pintar(contexto, cor, -10, -0.5, 9, 1); // rastro
+    pintar(contexto, aparencia.cor, -aparencia.comprimento - 6, -0.5, 9, 1); // rastro
     contexto.globalAlpha = 1;
-    pintar(contexto, cor, -4, -1, doJogador ? 6 : 9, 2);
+    if (projetil.aparencia === 'magia') {
+      formar(contexto, aparencia.cor, [
+        [-6, 0],
+        [0, -4],
+        [5, 0],
+        [0, 4],
+      ]);
+      formar(contexto, '#ffffff', [
+        [-2, 0],
+        [0, -2],
+        [3, 0],
+        [0, 2],
+      ]);
+    } else {
+      pintar(contexto, aparencia.cor, -aparencia.comprimento / 2, -1, aparencia.comprimento, 2);
+    }
+    if (projetil.aparencia === 'flecha') {
+      formar(contexto, '#ffffff', [
+        [5, -2.5],
+        [10, 0],
+        [5, 2.5],
+      ]);
+      pintar(contexto, '#d0404a', -8, -1.5, 3, 3); // penas
+    }
+    contexto.restore();
+  }
+
+  /** Anel que se abre até o limite da área atingida. */
+  desenharExplosao({ x, y, raio, tempoRestante }) {
+    const { contexto } = this;
+    const { cor, brilho } = APARENCIA_DOS_PROJETEIS.magia;
+    const forca = tempoRestante / DURACAO_DA_EXPLOSAO;
+    desenharBrilho(contexto, brilho, x, y, raio * 1.3, forca * 0.9);
+
+    contexto.save();
+    contexto.globalAlpha = forca;
+    contexto.strokeStyle = cor;
+    contexto.lineWidth = 2;
+    contexto.beginPath();
+    contexto.arc(x, y, raio * (1 - forca * 0.7), 0, Math.PI * 2);
+    contexto.stroke();
     contexto.restore();
   }
 

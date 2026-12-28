@@ -5,6 +5,10 @@
  * o jogo continua funcionando, apenas sem lembrar do recorde depois.
  */
 
+/**
+ * Usa o primeiro nome do jogo de propósito: trocar esta chave apagaria o
+ * recorde de quem já jogou.
+ */
 const CHAVE = 'abadia-dos-esquecidos:recorde';
 
 export function lerRecorde() {

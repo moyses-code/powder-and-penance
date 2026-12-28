@@ -1,26 +1,48 @@
 /**
- * JOGADOR: movimento, mira, disparo, vida e nível.
+ * JOGADOR: movimento, mira, ataque, habilidade, vida e nível.
+ *
+ * Os atributos iniciais vêm da classe escolhida (ver classes.js).
  */
 
-import { ALTURA_ARENA, EXPERIENCIA, JOGADOR, LARGURA_ARENA, PISTOLA } from '../configuracao.js';
+import { TIPO_DE_ATAQUE } from '../classes.js';
+import {
+  ABERTURA_ENTRE_PROJETEIS,
+  ALTURA_ARENA,
+  ARENA,
+  EXPERIENCIA,
+  JOGADOR,
+  LARGURA_ARENA,
+  PORTA,
+} from '../configuracao.js';
 import { MODO_DE_MIRA } from '../entrada.js';
-import { moverComColisao, pontoEstaEmParede, temCaminhoLivre } from '../mapa.js';
+import { moverComColisao, temCaminhoLivre } from '../mapa.js';
+import { CargaDaHabilidade } from '../sistemas/cargaDaHabilidade.js';
+import { lancarHabilidade } from './habilidades.js';
 import { Projetil } from './projeteis.js';
 
+/** Folga usada para saber se um ataque chega ao alvo sem bater na parede. */
+const FOLGA_DO_ATAQUE = 2;
+
 export class Jogador {
-  constructor() {
+  constructor(classe) {
     this.irParaOCentro();
     this.raio = JOGADOR.raio;
+    this.classe = classe;
 
     // Atributos que as melhorias podem alterar (ver sistemas/melhorias.js).
-    this.vidaMaxima = JOGADOR.vidaMaxima;
-    this.velocidade = JOGADOR.velocidade;
+    this.vidaMaxima = classe.vida;
+    this.velocidade = classe.velocidade;
+    this.dano = classe.dano;
+    this.ataquesPorSegundo = classe.ataquesPorSegundo;
     this.alcanceDeColeta = JOGADOR.alcanceDeColeta;
-    this.dano = PISTOLA.dano;
-    this.tirosPorSegundo = PISTOLA.tirosPorSegundo;
-    this.quantidadeDeTiros = 1;
-    this.perfuracao = 0; // inimigos que o tiro atravessa
-    this.ricochetes = 0; // vezes que o tiro quica na parede
+    // Só para ataques do tipo PROJETIL:
+    this.quantidadeDeProjeteis = 1;
+    this.perfuracao = classe.ataque.perfuracao ?? 0;
+    this.ricochetes = 0; // vezes que o projétil quica na parede
+    // Só para ataques do tipo GOLPE:
+    this.alcanceDoGolpe = classe.ataque.alcance ?? 0;
+    this.aberturaDoGolpe = classe.ataque.abertura ?? 0;
+    this.empurraoDoGolpe = classe.ataque.empurrao ?? 0;
 
     this.vida = this.vidaMaxima;
     this.nivel = 1;
@@ -30,8 +52,19 @@ export class Jogador {
     this.anguloDaMira = 0;
     this.modoDeMira = MODO_DE_MIRA.AUTOMATICA;
     this.estaAndando = false;
-    this.tempoAteProximoTiro = 0;
+    // Usados pelo Laço, que não segue a mira automática (ver habilidades.js).
+    this.anguloDoMovimento = 0; // última direção em que andou
+    this.ultimaMiraManual = null; // { angulo } das setas ou { ponto } do mouse
+    this.tempoAteProximoAtaque = 0;
     this.tempoInvulneravel = 0;
+
+    this.carga = new CargaDaHabilidade(classe.habilidade);
+    this.habilidadeEmUso = null; // enquanto uma ocupa o jogador (ver habilidades.js)
+    this.tempoDeProtecao = 0; // como tempoInvulneravel, mas sem piscar
+
+    // Usados pelo renderizador para animar o golpe.
+    this.tempoDoGolpe = 0;
+    this.quantidadeDeGolpes = 0;
   }
 
   irParaOCentro() {
@@ -39,23 +72,67 @@ export class Jogador {
     this.y = ALTURA_ARENA / 2;
   }
 
+  /** Lado de baixo do mapa, por onde se chega ao vir de outra sala. */
+  irParaAEntrada() {
+    this.x = LARGURA_ARENA / 2;
+    this.y = ALTURA_ARENA - ARENA.tamanhoBloco * 1.5;
+    this.anguloDaMira = -Math.PI / 2;
+  }
+
+  /** Passo automático para dentro do portal. Ignora a colisão com o muro. */
+  entrarNaPorta(dt) {
+    const VELOCIDADE = 26;
+    this.x += (PORTA.x - this.x) * Math.min(1, 6 * dt);
+    this.y -= VELOCIDADE * dt;
+    this.anguloDaMira = -Math.PI / 2;
+    this.estaAndando = true;
+    this.tempoInvulneravel = 0; // sem piscar
+    this.habilidadeEmUso = null; // o laço não pode puxá-lo de volta à outra sala
+  }
+
   atualizar(dt, jogo) {
     this.tempoInvulneravel = Math.max(0, this.tempoInvulneravel - dt);
-    this.tempoAteProximoTiro = Math.max(0, this.tempoAteProximoTiro - dt);
+    this.tempoDeProtecao = Math.max(0, this.tempoDeProtecao - dt);
+    this.tempoAteProximoAtaque = Math.max(0, this.tempoAteProximoAtaque - dt);
+    this.tempoDoGolpe = Math.max(0, this.tempoDoGolpe - dt);
 
-    this.mover(dt, jogo.entrada);
+    this.lembrarMiraManual(jogo.entrada);
+    this.atualizarHabilidade(dt, jogo);
 
-    const temAlvo = this.mirar(jogo);
-    if (temAlvo && this.tempoAteProximoTiro === 0) this.atirar(jogo);
+    if (this.habilidadeEmUso?.impedeMovimento) this.estaAndando = false;
+    else this.mover(dt, jogo.entrada);
+
+    if (this.habilidadeEmUso?.impedeMira) return;
+    const deveAtacar = this.mirar(jogo);
+    // Durante a habilidade, o ataque básico espera.
+    const podeAtacar = this.tempoAteProximoAtaque === 0 && !this.habilidadeEmUso;
+    if (deveAtacar && podeAtacar) this.atacar(jogo);
+  }
+
+  /** Lança com a barra cheia e, depois, acompanha até ela terminar. */
+  atualizarHabilidade(dt, jogo) {
+    if (this.habilidadeEmUso) {
+      this.habilidadeEmUso.atualizar(dt, jogo);
+      if (!this.habilidadeEmUso.ativo) this.habilidadeEmUso = null;
+      return;
+    }
+    const deveLancar = jogo.entrada.querUsarHabilidade() && this.carga.estaCheia();
+    if (!deveLancar || !lancarHabilidade(jogo)) return;
+    this.carga.esvaziar();
+    jogo.tocarSom(this.classe.habilidade.tipo, { x: this.x }); // o som tem o nome do poder
   }
 
   mover(dt, entrada) {
     const direcao = entrada.obterMovimento();
     this.estaAndando = direcao.x !== 0 || direcao.y !== 0;
-    moverComColisao(this, direcao.x * this.velocidade * dt, direcao.y * this.velocidade * dt);
+    if (this.estaAndando) this.anguloDoMovimento = Math.atan2(direcao.y, direcao.x);
+    const avanco = this.velocidade * (this.habilidadeEmUso?.multiplicadorDeVelocidade ?? 1) * dt;
+    moverComColisao(this, direcao.x * avanco, direcao.y * avanco);
   }
 
-  /** Aponta a pistola. Devolve false quando não há em que atirar. */
+  /* ==================== MIRA ==================== */
+
+  /** Aponta a arma. Devolve false quando não há motivo para atacar. */
   mirar(jogo) {
     const { entrada } = jogo;
     this.modoDeMira = entrada.obterModoDeMira();
@@ -72,22 +149,37 @@ export class Jogador {
     }
 
     const alvo = this.encontrarInimigoMaisProximo(jogo.inimigos);
-    if (alvo) this.apontarPara(alvo);
-    return alvo !== null;
+    if (!alvo) return false;
+
+    this.apontarPara(alvo);
+    return this.usaGolpe() ? this.alcancaComGolpe(alvo) : true;
+  }
+
+  /** Guarda a última direção que o jogador apontou, mesmo depois que ele para. */
+  lembrarMiraManual(entrada) {
+    const modo = entrada.obterModoDeMira();
+    if (modo === MODO_DE_MIRA.TECLADO) {
+      const direcao = entrada.obterDirecaoDoTeclado();
+      this.ultimaMiraManual = { angulo: Math.atan2(direcao.y, direcao.x) };
+    } else if (modo === MODO_DE_MIRA.MOUSE) {
+      // Guarda o ponto, e não o ângulo: o cursor fica parado e o jogador anda.
+      this.ultimaMiraManual = { ponto: entrada.mouse };
+    }
   }
 
   apontarPara(ponto) {
     this.anguloDaMira = Math.atan2(ponto.y - this.y, ponto.x - this.x);
   }
 
-  /** Ignora quem está atrás de parede, para não desperdiçar tiros. */
+  /** Ignora quem está atrás de parede ou não pode ser ferido, para não desperdiçar ataques. */
   encontrarInimigoMaisProximo(inimigos) {
     let maisProximo = null;
     let menorDistancia = Infinity;
 
     for (const inimigo of inimigos) {
+      if (!inimigo.podeSerFerido()) continue;
       const distancia = Math.hypot(inimigo.x - this.x, inimigo.y - this.y);
-      if (distancia < menorDistancia && temCaminhoLivre(this, inimigo, PISTOLA.raioDoTiro)) {
+      if (distancia < menorDistancia && temCaminhoLivre(this, inimigo, FOLGA_DO_ATAQUE)) {
         maisProximo = inimigo;
         menorDistancia = distancia;
       }
@@ -95,29 +187,96 @@ export class Jogador {
     return maisProximo;
   }
 
-  atirar(jogo) {
-    this.tempoAteProximoTiro = 1 / this.tirosPorSegundo;
+  /* ==================== ATAQUE ==================== */
 
-    // Com vários tiros, abre um leque centralizado na mira.
-    const aberturaTotal = PISTOLA.aberturaEntreTiros * (this.quantidadeDeTiros - 1);
+  usaGolpe() {
+    return this.classe.ataque.tipo === TIPO_DE_ATAQUE.GOLPE;
+  }
+
+  atacar(jogo) {
+    this.tempoAteProximoAtaque = 1 / this.ataquesPorSegundo;
+    jogo.tocarSom('ataque', { x: this.x, classe: this.classe.id });
+    if (this.usaGolpe()) {
+      this.golpear(jogo);
+    } else {
+      this.lancarProjeteis(jogo);
+    }
+  }
+
+  /** Atinge todos no arco à frente e derruba as setas que estiverem nele. */
+  golpear(jogo) {
+    this.iniciarMovimentoDoGolpe();
+
+    for (const inimigo of jogo.inimigos) {
+      if (!inimigo.podeSerFerido()) continue;
+      if (!this.alcancaComGolpe(inimigo) || !this.estaNoArcoDoGolpe(inimigo)) continue;
+      const angulo = Math.atan2(inimigo.y - this.y, inimigo.x - this.x);
+      inimigo.receberDano(this.dano, angulo, jogo, this.empurraoDoGolpe);
+    }
+
+    this.derrubarSetas(jogo, (seta) => this.alcancaComGolpe(seta) && this.estaNoArcoDoGolpe(seta));
+  }
+
+  /** Só visual: o renderizador anima o golpe a partir destes valores. */
+  iniciarMovimentoDoGolpe() {
+    this.tempoDoGolpe = this.classe.ataque.duracaoDoMovimento;
+    this.quantidadeDeGolpes += 1;
+  }
+
+  /** Destrói as setas inimigas para as quais "foiAlcancada" devolver true. */
+  derrubarSetas(jogo, foiAlcancada) {
+    for (const projetil of jogo.projeteis) {
+      if (projetil.pertenceAoJogador || !foiAlcancada(projetil)) continue;
+      projetil.ativo = false;
+      jogo.soltarParticulas(projetil.x, projetil.y, '#ff9a4a', 5);
+    }
+  }
+
+  alcancaComGolpe(corpo) {
+    const distancia = Math.hypot(corpo.x - this.x, corpo.y - this.y);
+    return (
+      distancia - corpo.raio <= this.alcanceDoGolpe && temCaminhoLivre(this, corpo, FOLGA_DO_ATAQUE)
+    );
+  }
+
+  estaNoArcoDoGolpe(corpo) {
+    const angulo = Math.atan2(corpo.y - this.y, corpo.x - this.x);
+    const diferenca = angulo - this.anguloDaMira;
+    // Seno e cosseno trazem a diferença para o intervalo de -180° a 180°.
+    const menorDiferenca = Math.atan2(Math.sin(diferenca), Math.cos(diferenca));
+    return Math.abs(menorDiferenca) <= this.aberturaDoGolpe / 2;
+  }
+
+  lancarProjeteis(jogo) {
+    const { ataque } = this.classe;
+
+    // Com vários projéteis, abre um leque centralizado na mira.
+    const aberturaTotal = ABERTURA_ENTRE_PROJETEIS * (this.quantidadeDeProjeteis - 1);
     const primeiroAngulo = this.anguloDaMira - aberturaTotal / 2;
 
-    // Encostado na parede, o cano ficaria dentro dela: atira do próprio corpo.
-    const cano = {
-      x: this.x + Math.cos(this.anguloDaMira) * PISTOLA.distanciaDoCano,
-      y: this.y + Math.sin(this.anguloDaMira) * PISTOLA.distanciaDoCano,
+    const ponta = {
+      x: this.x + Math.cos(this.anguloDaMira) * ataque.distanciaDaPonta,
+      y: this.y + Math.sin(this.anguloDaMira) * ataque.distanciaDaPonta,
     };
-    const origem = pontoEstaEmParede(cano.x, cano.y) ? this : cano;
+    // O tiro sai do corpo quando nascer na ponta da arma daria errado:
+    //  - encostado na parede, a ponta ficaria dentro dela
+    //  - com um inimigo colado, o tiro nasceria depois dele e não acertaria
+    const temInimigoColado = jogo.inimigos.some(
+      (inimigo) => inimigo.podeSerFerido() && inimigo.distanciaAte(this) < ataque.distanciaDaPonta,
+    );
+    const origem = temCaminhoLivre(this, ponta) && !temInimigoColado ? ponta : this;
 
-    for (let i = 0; i < this.quantidadeDeTiros; i++) {
+    for (let i = 0; i < this.quantidadeDeProjeteis; i++) {
       jogo.projeteis.push(
         new Projetil({
           x: origem.x,
           y: origem.y,
-          angulo: primeiroAngulo + PISTOLA.aberturaEntreTiros * i,
-          velocidade: PISTOLA.velocidadeDoTiro,
-          duracao: PISTOLA.duracaoDoTiro,
-          raio: PISTOLA.raioDoTiro,
+          angulo: primeiroAngulo + ABERTURA_ENTRE_PROJETEIS * i,
+          velocidade: ataque.velocidade,
+          duracao: ataque.duracao,
+          raio: ataque.raio,
+          raioDaExplosao: ataque.raioDaExplosao,
+          aparencia: ataque.aparencia,
           dano: this.dano,
           perfuracao: this.perfuracao,
           ricochetes: this.ricochetes,
@@ -127,12 +286,23 @@ export class Jogador {
     }
   }
 
+  /* ==================== VIDA E NÍVEL ==================== */
+
+  estaProtegido() {
+    return (
+      this.tempoInvulneravel > 0 ||
+      this.tempoDeProtecao > 0 ||
+      Boolean(this.habilidadeEmUso?.protegeDeDano)
+    );
+  }
+
   receberDano(quantidade, jogo) {
-    if (this.tempoInvulneravel > 0) return;
+    if (this.estaProtegido()) return;
 
     this.vida = Math.max(0, this.vida - quantidade);
     this.tempoInvulneravel = JOGADOR.tempoInvulneravel;
     jogo.tremorDeTela = 0.2;
+    jogo.tocarSom('jogadorFerido', { x: this.x });
     jogo.soltarParticulas(this.x, this.y, '#d0404a', 10);
   }
 

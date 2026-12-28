@@ -6,7 +6,7 @@
  * mobile, basta produzir essas mesmas intenções a partir do toque.
  */
 
-import { ALTURA_DA_FACHADA, ALTURA_VISIVEL, LARGURA_ARENA, MIRA } from './configuracao.js';
+import { MIRA } from './configuracao.js';
 
 export const MODO_DE_MIRA = {
   AUTOMATICA: 'automática',
@@ -32,7 +32,10 @@ export class Entrada {
   constructor(canvas) {
     this.canvas = canvas;
     this.teclasPressionadas = new Set();
-    this.mouse = { x: 0, y: 0, pressionado: false };
+    this.teclaDoPoder = null; // definida pelo Jogo, conforme as configurações
+    this.camera = null; // definida pelo Jogo a cada partida
+    this.mouseNaTela = null;
+    this.mouse = { x: 0, y: 0, pressionado: false }; // em pontos da arena
     // Começa "parado há muito tempo", ou seja, com a mira automática.
     this.tempoSemMexerMouse = Infinity;
 
@@ -42,10 +45,14 @@ export class Entrada {
   registrarEventos() {
     window.addEventListener('keydown', (evento) => {
       this.teclasPressionadas.add(evento.code);
-      // Impede que as setas rolem a página.
-      if (Object.values(TECLAS_DE_MIRA).includes(evento.code)) {
+      // Impede que as setas rolem a página, mas deixa que movam os controles de volume.
+      const estaEmControle = evento.target instanceof HTMLInputElement;
+      if (Object.values(TECLAS_DE_MIRA).includes(evento.code) && !estaEmControle) {
         evento.preventDefault();
       }
+      // Espaço, por exemplo, rola a página. Em um botão ele deve continuar clicando.
+      const estaEmBotao = evento.target instanceof HTMLButtonElement;
+      if (evento.code === this.teclaDoPoder && !estaEmBotao) evento.preventDefault();
     });
     window.addEventListener('keyup', (evento) => {
       this.teclasPressionadas.delete(evento.code);
@@ -67,21 +74,37 @@ export class Entrada {
     });
   }
 
-  /** Converte a posição na tela para a posição dentro da arena. */
+  /** Guarda onde o mouse está na tela, de 0 (começo) a 1 (fim). */
   guardarMouse(evento) {
     const area = this.canvas.getBoundingClientRect();
-    this.mouse.x = ((evento.clientX - area.left) / area.width) * LARGURA_ARENA;
-    // O canvas começa na fachada, que fica acima do ponto (0, 0) da arena.
-    this.mouse.y = ((evento.clientY - area.top) / area.height) * ALTURA_VISIVEL - ALTURA_DA_FACHADA;
+    this.mouseNaTela = {
+      x: (evento.clientX - area.left) / area.width,
+      y: (evento.clientY - area.top) / area.height,
+    };
     this.tempoSemMexerMouse = 0;
+    this.converterMouse();
+  }
+
+  /**
+   * Refeito a cada passo: com o zoom, a arena se move sob um mouse parado, e o
+   * ponto apontado muda mesmo sem o jogador mexer nele.
+   */
+  converterMouse() {
+    if (this.mouseNaTela)
+      Object.assign(this.mouse, this.camera.converterParaArena(this.mouseNaTela));
   }
 
   atualizar(dt) {
     this.tempoSemMexerMouse += dt;
+    this.converterMouse();
   }
 
   obterMovimento() {
     return this.lerDirecao(TECLAS_DE_MOVIMENTO);
+  }
+
+  querUsarHabilidade() {
+    return this.teclasPressionadas.has(this.teclaDoPoder);
   }
 
   obterDirecaoDoTeclado() {

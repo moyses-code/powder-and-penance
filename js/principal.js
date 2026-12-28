@@ -10,6 +10,7 @@ import { Entrada } from './entrada.js';
 import { Interface } from './interface.js';
 import { ESTADO, Jogo } from './jogo.js';
 import { Renderizador } from './desenho/renderizador.js';
+import { Sonoplastia } from './som/sonoplastia.js';
 import { TelaInicial } from './desenho/telaInicial.js';
 
 const canvas = document.getElementById('arena');
@@ -20,8 +21,13 @@ const renderizador = new Renderizador(canvas);
 const telaInicial = new TelaInicial(document.getElementById('paisagem'));
 const interfaceDoJogo = new Interface(jogo);
 
+// O jogo avisa o que aconteceu, e a sonoplastia decide como isso soa.
+const sonoplastia = new Sonoplastia();
+jogo.aoSoar = (nome, dados) => sonoplastia.tocar(nome, dados);
+sonoplastia.esperarPrimeiroToque();
+
 /** Estados em que a paisagem do menu cobre a arena. */
-const ESTADOS_COM_PAISAGEM = [ESTADO.MENU, ESTADO.ENCERRADO];
+const ESTADOS_COM_PAISAGEM = [ESTADO.MENU, ESTADO.CLASSES, ESTADO.ENCERRADO];
 
 /** Se o navegador travar por um instante, não tentamos compensar mais que isto. */
 const MAIOR_ATRASO_ACEITO = 0.1;
@@ -52,6 +58,7 @@ function executarQuadro(instanteAtual) {
     renderizador.desenhar(jogo, tempoTotal);
   }
   interfaceDoJogo.atualizar();
+  sonoplastia.atualizar(tempoDecorrido, jogo);
   requestAnimationFrame(executarQuadro);
 }
 

@@ -12,7 +12,9 @@
 import { ARENA } from './configuracao.js';
 import { centroDoBloco, converterParaBloco, ehSolido, temCaminhoLivre } from './mapa.js';
 
-const TEMPO_MINIMO_DE_DESVIO = 0.35; // em segundos
+// Tempos em segundos.
+const TEMPO_MINIMO_DE_DESVIO = 0.35;
+const DURACAO_DA_ROTA = 2;
 
 const VIZINHOS_RETOS = [
   { coluna: 0, linha: -1 },
@@ -84,22 +86,42 @@ export class CampoDeNavegacao {
       if (temCaminhoLivre(corpo, alvo, corpo.raio)) return alvo;
       corpo.tempoDeDesvio = TEMPO_MINIMO_DE_DESVIO;
     }
-    return this.obterProximoPonto(corpo);
+    this.manterRota(corpo, dt);
+    return this.obterProximoPonto(corpo, corpo.rota.distancias);
   }
 
-  /** Centro do bloco vizinho que está mais perto do alvo. */
-  obterProximoPonto(corpo) {
+  /**
+   * Cada inimigo guarda os números do campo e só pega os novos de tempos em
+   * tempos, ou quando chega ao fim da rota.
+   *
+   * Sem isso, se o jogador ficasse indo e voltando entre dois blocos, o melhor
+   * lado para contornar uma parede mudaria toda hora. O inimigo trocaria de
+   * lado sem parar, nunca chegaria, e a rodada não terminaria.
+   */
+  manterRota(corpo, dt) {
+    if (corpo.rota) {
+      corpo.rota.tempoRestante -= dt;
+      const coluna = converterParaBloco(corpo.x);
+      const linha = converterParaBloco(corpo.y);
+      const chegouAoFim = corpo.rota.distancias[linha]?.[coluna] === 0;
+      if (corpo.rota.tempoRestante > 0 && !chegouAoFim) return;
+    }
+    corpo.rota = { distancias: this.distancias, tempoRestante: DURACAO_DA_ROTA };
+  }
+
+  /** Centro do bloco vizinho com o menor número, ou seja, mais perto do alvo. */
+  obterProximoPonto(corpo, distancias) {
     const coluna = converterParaBloco(corpo.x);
     const linha = converterParaBloco(corpo.y);
     let melhor = { coluna, linha };
-    let menorDistancia = this.distancias[linha]?.[coluna] ?? Infinity;
+    let menorDistancia = distancias[linha]?.[coluna] ?? Infinity;
 
     for (const vizinho of VIZINHOS_RETOS) {
       const candidato = {
         coluna: coluna + vizinho.coluna,
         linha: linha + vizinho.linha,
       };
-      const distancia = this.distancias[candidato.linha]?.[candidato.coluna] ?? Infinity;
+      const distancia = distancias[candidato.linha]?.[candidato.coluna] ?? Infinity;
       if (distancia < menorDistancia) {
         menorDistancia = distancia;
         melhor = candidato;

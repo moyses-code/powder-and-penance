@@ -13,6 +13,7 @@
 export const MAPAS = [
   {
     nome: 'Claustro da Lua Morta',
+    tema: 'claustro', // música: som/temas.js
     semente: 11,
     piso: 'jardim',
     cores: {
@@ -50,6 +51,7 @@ export const MAPAS = [
   },
   {
     nome: 'Cripta dos Ossos',
+    tema: 'cripta', // música: som/temas.js
     semente: 29,
     piso: 'ossario',
     cores: {
@@ -87,6 +89,7 @@ export const MAPAS = [
   },
   {
     nome: 'Capela Carmesim',
+    tema: 'capela', // música: som/temas.js
     semente: 53,
     piso: 'capela',
     cores: {

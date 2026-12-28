@@ -30,6 +30,7 @@ export class Essencia {
 
     if (distancia <= avanco + jogador.raio) {
       jogador.experiencia += this.valor;
+      jogo.tocarSom('essencia', { x: this.x });
       this.ativo = false;
       return;
     }

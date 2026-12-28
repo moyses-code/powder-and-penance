@@ -1,5 +1,5 @@
 /**
- * PROJÉTEIS: tiros do jogador e setas dos besteiros.
+ * PROJÉTEIS: balas, flechas e magias do jogador e setas dos besteiros.
  */
 
 import { pontoEstaEmParede } from '../mapa.js';
@@ -16,6 +16,8 @@ export class Projetil {
     pertenceAoJogador,
     perfuracao = 0,
     ricochetes = 0,
+    raioDaExplosao = 0,
+    aparencia = 'seta',
   }) {
     this.x = x;
     this.y = y;
@@ -27,6 +29,8 @@ export class Projetil {
     this.pertenceAoJogador = pertenceAoJogador;
     this.perfuracao = perfuracao;
     this.ricochetes = ricochetes;
+    this.raioDaExplosao = raioDaExplosao; // 0 = não explode
+    this.aparencia = aparencia; // escolhe o desenho no renderizador
 
     this.ativo = true;
     // Sem esta lista, um tiro perfurante feriria o mesmo inimigo a cada passo.
@@ -78,28 +82,49 @@ export class Projetil {
 
   baterNaParede(jogo) {
     jogo.soltarParticulas(this.x, this.y, '#aab39f', 2);
+    jogo.tocarSom('tiroNaParede', { x: this.x });
     if (this.ricochetes > 0) {
       this.ricochetes -= 1;
       // Depois de quicar, pode acertar de novo quem já foi atingido.
       this.inimigosAtingidos.clear();
     } else {
       this.ativo = false;
+      if (this.raioDaExplosao > 0) this.explodir(jogo);
     }
   }
 
   acertarInimigos(jogo) {
     for (const inimigo of jogo.inimigos) {
-      const podeAcertar = inimigo.ativo && !this.inimigosAtingidos.has(inimigo);
+      const podeAcertar =
+        inimigo.ativo && inimigo.podeSerFerido() && !this.inimigosAtingidos.has(inimigo);
       if (!podeAcertar || !this.encostaEm(inimigo)) continue;
 
       inimigo.receberDano(this.dano, this.obterAngulo(), jogo);
       this.inimigosAtingidos.add(inimigo);
+      if (this.raioDaExplosao > 0) this.explodir(jogo);
 
       if (this.perfuracao === 0) {
         this.ativo = false;
         return;
       }
       this.perfuracao -= 1;
+    }
+  }
+
+  /** Fere todos em volta, menos quem este projétil já feriu. */
+  explodir(jogo) {
+    jogo.soltarExplosao(this.x, this.y, this.raioDaExplosao);
+    jogo.tocarSom('explosaoDeMagia', { x: this.x });
+
+    for (const inimigo of jogo.inimigos) {
+      const distancia = Math.hypot(inimigo.x - this.x, inimigo.y - this.y);
+      const foiAlcancado = distancia - inimigo.raio <= this.raioDaExplosao;
+      if (!inimigo.ativo || !inimigo.podeSerFerido()) continue;
+      if (!foiAlcancado || this.inimigosAtingidos.has(inimigo)) continue;
+
+      const angulo = Math.atan2(inimigo.y - this.y, inimigo.x - this.x);
+      inimigo.receberDano(this.dano, angulo, jogo);
+      this.inimigosAtingidos.add(inimigo);
     }
   }
 
