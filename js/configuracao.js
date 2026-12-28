@@ -48,6 +48,17 @@ export const ALERTA_DE_VIDA = {
   pulsosPorSegundo: 1.2, // manter abaixo de 3: piscar rápido faz mal a pessoas fotossensíveis
 };
 
+/**
+ * Quanto tempo os restos de um inimigo ficam no chão depois da queda. Quanto
+ * mais inimigos vivos, menos tempo, para a tela não ficar confusa.
+ */
+export const RESTOS = {
+  poucosInimigos: 5, // até aqui, usa o tempo maior
+  muitosInimigos: 20, // daqui em diante, usa o menor; entre os dois, diminui aos poucos
+  tempoComPoucos: 0.9,
+  tempoComMuitos: 0.15,
+};
+
 /** Ângulo, em radianos, entre projéteis lançados ao mesmo tempo. */
 export const ABERTURA_ENTRE_PROJETEIS = 0.16;
 

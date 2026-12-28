@@ -180,7 +180,7 @@ export class Jogo {
     this.zonas.forEach((zona) => zona.atualizar(dtDoMundo, this));
     this.essencias.forEach((essencia) => essencia.atualizar(dtDoMundo, this));
     this.particulas.forEach((particula) => particula.atualizar(dtDoMundo));
-    this.quedas.forEach((queda) => queda.atualizar(dtDoMundo));
+    this.quedas.forEach((queda) => queda.atualizar(dtDoMundo, this.inimigos.length));
     this.tremorDeTela = Math.max(0, this.tremorDeTela - dt);
     this.escurecimento = Math.max(0, this.escurecimento - dt);
     // Depois da linha acima, porque a travessia da porta escurece a tela.

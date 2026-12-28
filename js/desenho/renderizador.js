@@ -452,10 +452,7 @@ export class Renderizador {
     const morrer = SPRITES[queda.tipo].animacoes?.morrer;
     if (!morrer) return;
     const quadros = queda.ehVeterano ? morrer.veterano : morrer.normal;
-    const quadro = Math.min(
-      quadros.length - 1,
-      Math.floor(queda.obterProgresso() * quadros.length),
-    );
+    const quadro = Math.min(quadros.length - 1, Math.floor(queda.progresso * quadros.length));
     this.contexto.globalAlpha = queda.obterOpacidade();
     this.desenharQuadro(quadros[quadro], queda, queda.angulo);
     this.contexto.globalAlpha = 1;

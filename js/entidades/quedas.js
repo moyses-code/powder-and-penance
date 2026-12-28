@@ -5,9 +5,11 @@
  * bloqueia e não conta para a rodada. O que fica no lugar dele é uma Queda.
  */
 
-export const DURACAO_DA_QUEDA = 0.75;
-const TEMPO_NO_CHAO = 0.9;
-const TEMPO_SUMINDO = 0.5; // a parte final do tempo no chão
+import { RESTOS } from '../configuracao.js';
+import { limitar } from '../mapa.js';
+
+const DURACAO_DA_QUEDA = 0.75;
+const PARTE_SUMINDO = 0.55; // do tempo no chão, quanto é gasto desaparecendo
 
 export class Queda {
   constructor(inimigo) {
@@ -16,21 +18,31 @@ export class Queda {
     this.y = inimigo.y;
     this.angulo = inimigo.angulo;
     this.ehVeterano = inimigo.ehVeterano;
-    this.tempoRestante = DURACAO_DA_QUEDA + TEMPO_NO_CHAO;
+    this.progresso = 0; // da queda: 0 = acabou de morrer, 1 = já está no chão
+    this.descanso = 0; // do tempo no chão: 0 = acabou de cair, 1 = sumiu
     this.ativo = true;
   }
 
-  atualizar(dt) {
-    this.tempoRestante -= dt;
-    this.ativo = this.tempoRestante > 0;
-  }
-
-  /** De 0 (acabou de morrer) a 1 (já está no chão). */
-  obterProgresso() {
-    return Math.min(1, 1 - (this.tempoRestante - TEMPO_NO_CHAO) / DURACAO_DA_QUEDA);
+  /**
+   * A queda dura sempre o mesmo. O descanso é recalculado a cada passo: se a
+   * tela encher de inimigos, até os restos que já estavam no chão se apressam.
+   */
+  atualizar(dt, inimigosVivos) {
+    if (this.progresso < 1) {
+      this.progresso = Math.min(1, this.progresso + dt / DURACAO_DA_QUEDA);
+      return;
+    }
+    this.descanso += dt / calcularTempoNoChao(inimigosVivos);
+    this.ativo = this.descanso < 1;
   }
 
   obterOpacidade() {
-    return Math.min(1, this.tempoRestante / TEMPO_SUMINDO);
+    return limitar((1 - this.descanso) / PARTE_SUMINDO, 0, 1);
   }
+}
+
+function calcularTempoNoChao(inimigosVivos) {
+  const { poucosInimigos, muitosInimigos, tempoComPoucos, tempoComMuitos } = RESTOS;
+  const lotacao = (inimigosVivos - poucosInimigos) / (muitosInimigos - poucosInimigos);
+  return tempoComPoucos + (tempoComMuitos - tempoComPoucos) * limitar(lotacao, 0, 1);
 }
