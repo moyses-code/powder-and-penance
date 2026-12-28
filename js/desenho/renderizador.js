@@ -6,6 +6,7 @@
  */
 
 import {
+  ALERTA_DE_VIDA,
   ALTURA_DA_FACHADA,
   ALTURA_VISIVEL,
   ARENA,
@@ -18,7 +19,14 @@ import { ACAO } from '../entidades/inimigoBase.js';
 import { DURACAO_DO_SOM } from '../entidades/inimigosAvancados.js';
 import { MODO_DE_MIRA } from '../entrada.js';
 import { DURACAO_DA_EXPLOSAO, ESTADO } from '../jogo.js';
-import { Escuridao, criarNevoa, desenharBrilho, desenharNevoa } from './atmosfera.js';
+import {
+  Escuridao,
+  criarBordasDeAlerta,
+  criarNevoa,
+  desenharBordasDeAlerta,
+  desenharBrilho,
+  desenharNevoa,
+} from './atmosfera.js';
 import { criarCenario } from './cenario.js';
 import {
   desenharAlcanceDoSalto,
@@ -70,6 +78,7 @@ export class Renderizador {
     canvas.height = ALTURA_VISIVEL * DENSIDADE;
     this.contexto = canvas.getContext('2d');
     this.escuridao = new Escuridao(LARGURA_ARENA, ALTURA_VISIVEL);
+    this.bordasDeAlerta = criarBordasDeAlerta(LARGURA_ARENA, ALTURA_VISIVEL);
     this.mapaPreparado = null;
     this.tempo = 0; // em segundos; move chamas e névoa
   }
@@ -139,6 +148,8 @@ export class Renderizador {
     const estaEmCameraLenta = (habilidadeEmUso?.ritmoDoMundo ?? 1) < 1;
     if (estaEmCameraLenta) desenharCameraLenta(contexto, TODA_A_TELA);
     if (estaEmCameraLenta) desenharAlcanceDoSalto(contexto, jogo.jogador);
+    // Antes do que brilha, para não esconder olhos e setas perto das bordas.
+    this.desenharAlertaDeVida(jogo);
 
     // 4. O que brilha no escuro
     this.chamas.forEach((chama, indice) => this.desenharChama(chama, indice));
@@ -164,6 +175,33 @@ export class Renderizador {
 
     const sortearDesvio = () => Math.round((Math.random() - 0.5) * 5);
     this.contexto.translate(sortearDesvio(), sortearDesvio());
+  }
+
+  /* ==================== ALERTA DE VIDA BAIXA ==================== */
+
+  /** Avisa pelas bordas da tela, para o jogador não precisar olhar o HUD. */
+  desenharAlertaDeVida(jogo) {
+    const { vida, vidaMaxima } = jogo.jogador;
+    const forca = this.calcularForcaDoAlerta(vida / vidaMaxima, jogo.estado);
+    if (forca > 0) desenharBordasDeAlerta(this.contexto, this.bordasDeAlerta, forca);
+  }
+
+  /** De 0 (sem alerta) a 1. "parteDaVida" vai de 0 (morto) a 1 (vida cheia). */
+  calcularForcaDoAlerta(parteDaVida, estado) {
+    const { vidaDeAviso, vidaCritica, forcaNoAviso, forcaEntrePulsos, pulsosPorSegundo } =
+      ALERTA_DE_VIDA;
+    if (parteDaVida > vidaDeAviso) return 0;
+
+    if (parteDaVida > vidaCritica) {
+      // 0 quando o aviso começa e 1 quando a vida chega ao ponto crítico.
+      const gravidade = (vidaDeAviso - parteDaVida) / (vidaDeAviso - vidaCritica);
+      return forcaNoAviso + (1 - forcaNoAviso) * gravidade;
+    }
+
+    // Pausado ou com menos movimento, as bordas ficam fixas na força máxima.
+    if (estado !== ESTADO.JOGANDO || prefereMenosMovimento.matches) return 1;
+    const onda = 0.5 + 0.5 * Math.cos(this.tempo * pulsosPorSegundo * Math.PI * 2);
+    return forcaEntrePulsos + (1 - forcaEntrePulsos) * onda;
   }
 
   /** Tela preta que clareia quando um mapa novo começa. */

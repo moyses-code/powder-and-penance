@@ -33,6 +33,20 @@ export const JOGADOR = {
   curaPorRodada: 20,
 };
 
+/**
+ * Bordas vermelhas que avisam que a vida está baixa.
+ * Os dois limites são partes da vida máxima (0.4 = 40%), então valem para
+ * qualquer classe. Referência: na rodada 10, a investida do Lanceiro tira de
+ * 19% (Berserk) a 36% (Mage) da vida, e o toque do Penitente, de 11% a 20%.
+ */
+export const ALERTA_DE_VIDA = {
+  vidaDeAviso: 0.4, // as bordas aparecem, fracas, e crescem conforme a vida cai
+  vidaCritica: 0.2, // daqui para baixo ficam na força máxima e pulsam
+  forcaNoAviso: 0.5, // de 0 (invisível) a 1 (força máxima)
+  forcaEntrePulsos: 0.6, // até onde o vermelho recua em cada pulso
+  pulsosPorSegundo: 1.2, // manter abaixo de 3: piscar rápido faz mal a pessoas fotossensíveis
+};
+
 /** Ângulo, em radianos, entre projéteis lançados ao mesmo tempo. */
 export const ABERTURA_ENTRE_PROJETEIS = 0.16;
 

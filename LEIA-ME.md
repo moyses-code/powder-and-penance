@@ -61,7 +61,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/desenho/habilidades.js` | O visual das habilidades |
 | `js/desenho/cenario.js` | Chão, paredes e fachada de cada mapa |
 | `js/desenho/objetos.js` | Pilares, estátuas, túmulos e fogareiros |
-| `js/desenho/atmosfera.js` | Escuridão, luzes e névoa |
+| `js/desenho/atmosfera.js` | Escuridão, luzes, névoa e bordas vermelhas de vida baixa |
 | `js/desenho/telaInicial.js` | A paisagem animada do menu |
 | `js/desenho/pincel.js` | Ferramentas de desenho usadas por todos os outros |
 | `index.html` e `css/estilo.css` | Os textos e a aparência das telas |
@@ -87,6 +87,7 @@ regras e em `desenho/`, o visual.
 
 - Em `classes.js`, mude `ataquesPorSegundo` da Classic para 10 e veja o efeito.
 - Em `configuracao.js`, mude `chanceDeAvancados` para 1 e `rodadaInicial` do Carrasco para 1.
+- Em `configuracao.js`, mude `vidaDeAviso`, em `ALERTA_DE_VIDA`, e veja as bordas vermelhas mais cedo ou mais tarde.
 - Em `mapas.js`, troque alguns pontos por `P` para criar pilares.
 - Em `classes.js`, mude `mortesParaCarregar` da Mage para 3 e use o Buraco Negro à vontade.
 - Em `som/efeitos.js`, mude os números de `classic` e ouça outro tiro.

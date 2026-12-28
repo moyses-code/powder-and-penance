@@ -1,5 +1,5 @@
 /**
- * ATMOSFERA: escuridão, luzes e névoa.
+ * ATMOSFERA: escuridão, luzes, névoa e bordas do alerta de vida.
  *
  * A escuridão é uma camada pintada por cima de tudo, na qual cada luz "abre
  * um buraco". Ela é feita em baixa resolução: é mais leve e, ao ampliar, as
@@ -112,5 +112,36 @@ export function desenharNevoa(contexto, nevoa, area, tempo, velocidade, opacidad
       contexto.drawImage(nevoa, x, y, largura, altura);
     }
   }
+  contexto.restore();
+}
+
+/**
+ * Moldura vermelha com o centro transparente, para não esconder a luta.
+ * Pintada uma vez só, em baixa resolução, como a escuridão.
+ */
+export function criarBordasDeAlerta(largura, altura) {
+  const canvas = criarCanvas(largura / REDUCAO, altura / REDUCAO);
+  const contexto = canvas.getContext('2d');
+
+  // Com esta escala, um círculo de raio 1 vira uma elipse que encosta nas bordas.
+  contexto.translate(canvas.width / 2, canvas.height / 2);
+  contexto.scale(canvas.width / 2, canvas.height / 2);
+  const RAIO_DOS_CANTOS = Math.SQRT2; // os cantos ficam mais longe que as bordas
+  const degrade = contexto.createRadialGradient(0, 0, 0, 0, 0, RAIO_DOS_CANTOS);
+  degrade.addColorStop(0.45, 'rgb(190 16 28 / 0%)');
+  degrade.addColorStop(0.7, 'rgb(190 16 28 / 46%)');
+  degrade.addColorStop(1, 'rgb(160 10 22 / 70%)');
+  pintar(contexto, degrade, -1, -1, 2, 2);
+  return canvas;
+}
+
+/** Cobre a tela inteira. "forca" vai de 0 a 1. */
+export function desenharBordasDeAlerta(contexto, bordas, forca) {
+  const { width, height } = contexto.canvas;
+  contexto.save();
+  contexto.resetTransform(); // ignora o zoom e o tremor: as bordas são da tela, não da arena
+  contexto.globalAlpha = forca;
+  contexto.imageSmoothingEnabled = true;
+  contexto.drawImage(bordas, 0, 0, width, height);
   contexto.restore();
 }
