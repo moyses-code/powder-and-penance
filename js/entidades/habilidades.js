@@ -170,26 +170,30 @@ function escolherDirecaoDoLaco({ jogador, preferencias }) {
 
 /* ==================== BERSERK: GIRO DO MACHADO ==================== */
 
-/** Gira com o machado aberto, ferindo em volta enquanto anda. Não protege. */
+/**
+ * Gira com o machado aberto, ferindo em volta enquanto anda. Não protege.
+ *
+ * Fere quem estiver no alcance, sem importar para onde a lâmina aponta. Cada
+ * inimigo tem a própria contagem: leva o primeiro golpe assim que entra no
+ * alcance e os outros em intervalos iguais enquanto continuar nele.
+ */
 class GiroDoMachado extends HabilidadeEmUso {
   constructor(dados, jogo) {
     super(dados);
     this.tipo = 'giro';
     this.multiplicadorDeVelocidade = dados.multiplicadorDeVelocidade;
     this.tempoRestante = dados.duracao;
-    this.tempoAteProximoGolpe = 0;
-    this.angulo = jogo.jogador.anguloDaMira; // direção do machado
+    this.tempoGirando = 0;
+    this.proximoGolpeEm = new Map(); // inimigo -> tempoGirando em que pode ser ferido de novo
+    this.angulo = jogo.jogador.anguloDaMira; // direção do machado; só visual
   }
 
   atualizar(dt, jogo) {
     this.tempoRestante -= dt;
-    this.tempoAteProximoGolpe -= dt;
+    this.tempoGirando += dt;
     this.angulo += this.dados.voltasPorSegundo * Math.PI * 2 * dt;
 
-    if (this.tempoAteProximoGolpe <= 0) {
-      this.tempoAteProximoGolpe += this.dados.tempoEntreGolpes;
-      this.golpearEmVolta(jogo);
-    }
+    this.golpearEmVolta(jogo);
     if (this.tempoRestante <= 0) this.ativo = false;
   }
 
@@ -198,7 +202,11 @@ class GiroDoMachado extends HabilidadeEmUso {
     const dano = jogador.dano * this.dados.multiplicadorDeDano;
 
     for (const inimigo of jogo.inimigos) {
-      if (!podeSerAtingido(inimigo) || !jogador.alcancaComGolpe(inimigo)) continue;
+      const foiFeridoHaPouco = this.tempoGirando < (this.proximoGolpeEm.get(inimigo) ?? 0);
+      if (foiFeridoHaPouco || !podeSerAtingido(inimigo)) continue;
+      if (!jogador.alcancaComGolpe(inimigo)) continue;
+
+      this.proximoGolpeEm.set(inimigo, this.tempoGirando + this.dados.tempoEntreGolpes);
       const angulo = calcularAnguloAte(jogador, inimigo);
       ferirComHabilidade(inimigo, dano, angulo, jogo, this.dados.empurrao);
     }

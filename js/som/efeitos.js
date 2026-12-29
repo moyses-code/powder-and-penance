@@ -270,23 +270,23 @@ export const EFEITOS = {
     },
   },
 
-  /** Berserk: sete passagens da lâmina, cada vez mais fortes, e um rugido por baixo. */
+  /** Berserk: uma passagem da lâmina por volta do machado, cada vez mais fortes, e um rugido por baixo. */
   giro: {
     volume: 0.47,
     intervalo: 0.5,
     importante: true,
     tocar(voz) {
-      const VOLTAS = 7;
-      const TEMPO_DA_VOLTA = 0.357;
+      const VOLTAS = 14;
+      const TEMPO_DA_VOLTA = 0.1786; // igual a voltasPorSegundo, em classes.js
       for (let i = 0; i < VOLTAS; i++) {
-        const altura = variar(260 + i * 22, 0.08);
+        const altura = variar(260 + i * 11, 0.08);
         voz.ruido({
           de: altura,
           ate: altura * 2.1,
           foco: 1.6,
-          volume: 0.4 + i * 0.04,
-          ataque: 0.14,
-          duracao: 0.34,
+          volume: 0.4 + i * 0.02,
+          ataque: 0.07,
+          duracao: 0.17,
           atraso: i * TEMPO_DA_VOLTA,
         });
       }

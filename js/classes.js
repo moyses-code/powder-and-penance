@@ -74,10 +74,10 @@ export const CLASSES = [
       mortesParaCarregar: 20,
       duracao: 2.5,
       multiplicadorDeVelocidade: 0.8, // anda um pouco mais devagar
-      voltasPorSegundo: 2.8, // só visual
-      tempoEntreGolpes: 0.36,
-      multiplicadorDeDano: 0.8,
-      empurrao: 60,
+      voltasPorSegundo: 5.6, // só visual: uma volta a cada golpe
+      tempoEntreGolpes: 0.18, // contado à parte para cada inimigo
+      multiplicadorDeDano: 0.4,
+      empurrao: 30,
     },
   },
   {
