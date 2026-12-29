@@ -56,6 +56,14 @@ const TEXTURAS = {
     return sorteio < 0.3 ? -0.9 : 0;
   },
 
+  /** Lã embolada: manchas de 3 pixels, umas claras e outras escuras. */
+  tufos(x, y) {
+    const linha = Math.floor(y / 3);
+    const mancha = sortearPorPixel(Math.floor((x + (linha % 2)) / 3), linha);
+    const fio = sortearPorPixel(x, y) > 0.82 ? -0.7 : 0;
+    return (mancha - 0.5) * 1.5 + fio;
+  },
+
   /** Madeira e couro: veios compridos. */
   veios: (x, y) => (sortearPorPixel(Math.floor(x / 4), y) > 0.68 ? -0.7 : 0.1),
 };
@@ -64,6 +72,7 @@ const TEXTURAS = {
 
 /** "manchas" é uma segunda cor que cobre parte da peça, como a ferrugem. */
 const FERRUGEM = ['#2c1613', '#4e271c', '#7a4128', '#a36238', '#c98c56'];
+const AZINHAVRE = ['#152c2a', '#25504a', '#3c786b', '#5f9f8b', '#93c8b0']; // o verde do bronze velho
 
 export const MATERIAIS = {
   osso: {
@@ -138,6 +147,26 @@ export const MATERIAIS = {
   po: {
     tons: ['#3d3733', '#5e554b', '#847967', '#a89c84', '#cbc0a5'],
     textura: TEXTURAS.graos,
+  },
+
+  /* ---------- Carneiro do Sino ---------- */
+
+  bronze: {
+    tons: ['#2e1a11', '#643d1d', '#a26d2b', '#d5a349', '#f8dd94'],
+    textura: TEXTURAS.riscos,
+    manchas: { tons: AZINHAVRE, quantidade: 0.08 },
+  },
+  la: {
+    tons: ['#241d22', '#443a3c', '#6d6058', '#988a78', '#c6b99c'],
+    textura: TEXTURAS.tufos,
+  },
+  chifre: {
+    tons: ['#231a17', '#46352b', '#725842', '#a08360', '#cfb48a'],
+    textura: TEXTURAS.poros,
+  },
+  casco: {
+    tons: ['#0f0c0e', '#1d181a', '#2f282a', '#463d3d', '#625655'],
+    textura: TEXTURAS.poros,
   },
 
   /* ---------- Zumbi ---------- */

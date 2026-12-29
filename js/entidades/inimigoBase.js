@@ -66,7 +66,7 @@ export class Inimigo {
     this.tempoDeDesvio = 0; // quanto falta contornando uma parede (ver navegacao.js)
     this.rota = null; // caminho que está seguindo para contornar (ver navegacao.js)
     this.tempoPiscando = 0;
-    this.tempoDeFervor = 0; // reforço dado pelo sino do Sineiro
+    this.tempoDeFervor = 0; // reforço dado pelo Carneiro do Sino
 
     // Efeitos das habilidades do jogador (ver habilidades.js).
     this.tempoDerrubado = 0; // caído, não age nem fere

@@ -1,7 +1,7 @@
 /**
  * INIMIGOS AVANÇADOS: aparecem em rodadas sorteadas, da 6 em diante.
  *
- *  - rodada 6:  Guardião Oco e Sineiro
+ *  - rodada 6:  Guardião Oco e Carneiro do Sino
  *  - rodada 11: Coveiro e Carrasco
  *  - rodada 16: Vulto e Incensário
  *
@@ -119,7 +119,146 @@ class GuardiaoOco extends Inimigo {
   }
 }
 
-/** Base de quem prefere ficar longe: Sineiro e Coveiro. */
+/**
+ * Não ataca: foge do jogador e fica perto dos outros inimigos. Cada badalada
+ * reforça quem estiver em volta (ver FERVOR). Para badalar ele precisa parar um
+ * instante, e é a melhor hora para alcançá-lo.
+ */
+class CarneiroDoSino extends Inimigo {
+  constructor(...argumentos) {
+    super(...argumentos);
+    this.tempoAteBadalada = this.dados.tempoEntreBadaladas / 2;
+    this.tempoDoSom = 0; // só visual: anel que se abre a cada badalada
+    this.estaFugindo = false;
+    this.campo = new CampoDeNavegacao(); // próprio: ele não vai até o jogador
+    this.refugio = null; // para onde está fugindo
+    this.tempoAteTrocarRefugio = 0;
+  }
+
+  agir(dt, jogo) {
+    this.tempoDoSom = Math.max(0, this.tempoDoSom - dt);
+    this.tempoAteBadalada -= dt;
+
+    if (this.acao === ACAO.PREPARAR) {
+      if (this.tempoDaAcao === 0) this.badalar(jogo);
+      return;
+    }
+    if (this.tempoAteBadalada <= 0) {
+      this.mudarAcao(ACAO.PREPARAR, this.dados.tempoPreparando);
+      return;
+    }
+    this.decidirSeFoge(jogo);
+    if (this.estaFugindo) this.fugir(dt, jogo);
+    else this.acompanharRebanho(dt, jogo);
+  }
+
+  badalar(jogo) {
+    this.mudarAcao(ACAO.PERSEGUIR);
+    this.tempoAteBadalada = this.dados.tempoEntreBadaladas - this.dados.tempoPreparando;
+    this.tempoDoSom = DURACAO_DO_SOM;
+    jogo.tocarSom('sino', { x: this.x });
+    for (const inimigo of this.listarRebanho(jogo)) {
+      const estaAoAlcance = this.distanciaAte(inimigo) <= this.dados.alcanceDoSino;
+      if (estaAoAlcance) inimigo.tempoDeFervor = FERVOR.duracao;
+    }
+  }
+
+  /** Um Carneiro não reforça a si mesmo nem a outro Carneiro. */
+  listarRebanho({ inimigos }) {
+    return inimigos.filter(({ tipo }) => tipo !== this.tipo);
+  }
+
+  /**
+   * São duas distâncias, e não uma, para ele não ficar alternando entre correr e
+   * parar quando o jogador está bem no limite.
+   */
+  decidirSeFoge({ jogador }) {
+    const { distanciaDeFuga, distanciaSegura } = this.dados;
+    const distancia = this.distanciaAte(jogador);
+    if (distancia < distanciaDeFuga) this.estaFugindo = true;
+    if (distancia > distanciaSegura) this.estaFugindo = false;
+  }
+
+  /* ---------- Fuga ---------- */
+
+  fugir(dt, jogo) {
+    this.tempoAteTrocarRefugio -= dt;
+    const chegou = this.refugio && this.distanciaAte(this.refugio) < 4;
+    if (!this.refugio || chegou || this.tempoAteTrocarRefugio <= 0) this.escolherRefugio(jogo);
+
+    if (this.distanciaAte(this.refugio) < 4) {
+      // Encurralado: não há lugar melhor que este.
+      this.angulo = calcularAnguloAte(this, jogo.jogador);
+      return;
+    }
+    const direcao = this.campo.obterDirecao(this, this.refugio, dt);
+    this.andar(direcao, this.dados.velocidadeDaFuga, dt);
+    this.angulo = Math.atan2(direcao.y, direcao.x);
+  }
+
+  /**
+   * Procura o lugar mais longe do jogador entre os que o Carneiro alcança
+   * primeiro. Sem essa condição, ele tentaria passar por cima do jogador para
+   * chegar ao outro lado da arena.
+   */
+  escolherRefugio(jogo) {
+    const TEMPO_ATE_REPENSAR = 0.6;
+    const PESO_DO_CAMINHO = 0.4; // quanto evita os lugares distantes dele
+    const doJogador = jogo.navegacao.distancias; // em blocos, contornando as paredes
+    this.campo.atualizar(this);
+    const doCarneiro = this.campo.distancias;
+
+    let melhor = null;
+    let maiorNota = -Infinity;
+    for (const { coluna, linha } of listarBlocosLivres()) {
+      const caminhoDoJogador = doJogador[linha][coluna];
+      const caminhoDoCarneiro = doCarneiro[linha][coluna];
+      if (caminhoDoCarneiro >= caminhoDoJogador) continue;
+      const nota = caminhoDoJogador - caminhoDoCarneiro * PESO_DO_CAMINHO;
+      if (nota > maiorNota) {
+        maiorNota = nota;
+        melhor = { coluna, linha };
+      }
+    }
+
+    this.refugio = melhor ? centroDoBloco(melhor.coluna, melhor.linha) : { x: this.x, y: this.y };
+    this.campo.atualizar(this.refugio);
+    this.rota = null;
+    this.tempoAteTrocarRefugio = TEMPO_ATE_REPENSAR;
+  }
+
+  /* ---------- Rebanho ---------- */
+
+  /** Longe do perigo, anda até o sino alcançar pelo menos metade do rebanho. */
+  acompanharRebanho(dt, jogo) {
+    this.refugio = null;
+    const rebanho = this.listarRebanho(jogo);
+    const foraDoAlcance = rebanho.filter(
+      (inimigo) => this.distanciaAte(inimigo) > this.dados.alcanceDoSino,
+    );
+    if (foraDoAlcance.length <= rebanho.length / 2) {
+      this.angulo = calcularAnguloAte(this, jogo.jogador);
+      return;
+    }
+    const maisProximo = this.acharMaisProximo(foraDoAlcance);
+    this.campo.atualizar(maisProximo);
+    const direcao = this.campo.obterDirecao(this, maisProximo, dt);
+    this.andar(direcao, this.obterVelocidade(), dt);
+    this.angulo = Math.atan2(direcao.y, direcao.x);
+  }
+
+  acharMaisProximo(inimigos) {
+    return inimigos.reduce(
+      (melhor, inimigo) =>
+        !melhor || this.distanciaAte(inimigo) < this.distanciaAte(melhor) ? inimigo : melhor,
+      null,
+    );
+  }
+}
+
+/* ==================== RODADA 11 ==================== */
+
+/** Base de quem prefere ficar longe, como o Coveiro. */
 class InimigoDistante extends Inimigo {
   manterDistancia(dt, jogo) {
     const { jogador } = jogo;
@@ -137,37 +276,6 @@ class InimigoDistante extends Inimigo {
     }
   }
 }
-
-/** Não ataca: cada badalada reforça os inimigos em volta (ver FERVOR). */
-class Sineiro extends InimigoDistante {
-  constructor(...argumentos) {
-    super(...argumentos);
-    this.tempoAteBadalada = this.dados.tempoEntreBadaladas / 2;
-    this.tempoDoSom = 0; // só visual: anel que se abre a cada badalada
-  }
-
-  agir(dt, jogo) {
-    this.manterDistancia(dt, jogo);
-
-    this.tempoDoSom = Math.max(0, this.tempoDoSom - dt);
-    this.tempoAteBadalada -= dt;
-    if (this.tempoAteBadalada > 0) return;
-    this.tempoAteBadalada = this.dados.tempoEntreBadaladas;
-    this.badalar(jogo);
-  }
-
-  badalar(jogo) {
-    this.tempoDoSom = DURACAO_DO_SOM;
-    jogo.tocarSom('sino', { x: this.x });
-    for (const inimigo of jogo.inimigos) {
-      const estaAoAlcance = this.distanciaAte(inimigo) <= this.dados.alcanceDoSino;
-      // Um Sineiro não reforça a si mesmo nem a outro Sineiro.
-      if (estaAoAlcance && inimigo.tipo !== this.tipo) inimigo.tempoDeFervor = FERVOR.duracao;
-    }
-  }
-}
-
-/* ==================== RODADA 11 ==================== */
 
 /**
  * Bate a pá no chão e zumbis saem da terra em volta dele. Faz isso sem parar,
@@ -427,7 +535,7 @@ class Incensario extends Inimigo {
 
 export const CLASSES_AVANCADAS = {
   guardiao: GuardiaoOco,
-  sineiro: Sineiro,
+  sineiro: CarneiroDoSino,
   coveiro: Coveiro,
   carrasco: Carrasco,
   vulto: Vulto,

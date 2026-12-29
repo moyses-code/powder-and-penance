@@ -2,9 +2,9 @@
  * SPRITES: transforma os desenhos em imagens, uma única vez, quando o jogo abre.
  *
  * Existem dois tipos de personagem:
- *  - SIMPLES: as classes do jogador (personagens.js) e o Sineiro
- *    (inimigosAvancados.js). Uma função que recebe o "passo" e só anima as pernas.
- *  - ESCULPIDOS: os inimigos das pastas comuns/ e avancados/. Uma função que
+ *  - SIMPLES: as classes do jogador (personagens.js). Uma função que recebe o
+ *    "passo" e só anima as pernas.
+ *  - ESCULPIDOS: os inimigos, nas pastas comuns/ e avancados/. Uma função que
  *    recebe uma "pose" e uma lista de animações: andar, atacar, morrer etc.
  *
  * Todos olham para a direita; o jogo espelha. Para usar um desenho seu no
@@ -13,6 +13,11 @@
  * Medidas em pixels de arte: 48 de largura, 54 de altura, pés em y = 51.
  */
 
+import {
+  ANIMACOES_DO_CARNEIRO,
+  CORPO_DO_CARNEIRO,
+  desenharCarneiro,
+} from './avancados/carneiro.js';
 import {
   ANIMACOES_DO_CARRASCO,
   CORPO_DO_CARRASCO,
@@ -43,7 +48,6 @@ import { ANIMACOES_DO_BESTEIRO, desenharBesteiro } from './comuns/besteiro.js';
 import { ANIMACOES_DO_LANCEIRO, desenharLanceiro } from './comuns/lanceiro.js';
 import { ANIMACOES_DO_PENITENTE, desenharPenitente } from './comuns/penitente.js';
 import { Escultor } from './escultor.js';
-import { DESENHOS_DOS_AVANCADOS, OLHOS_DOS_AVANCADOS } from './inimigosAvancados.js';
 import { DESENHOS_DAS_ARMAS, DESENHOS_DAS_CLASSES, DESENHOS_DOS_MEMBROS } from './personagens.js';
 import { DENSIDADE, criarCanvas, finalizarArte, pintar, tracarArcoGotico } from './pincel.js';
 
@@ -52,8 +56,6 @@ const ALTURA = 54;
 
 /** Posição das pernas em cada quadro da caminhada. */
 const PASSOS = [0, 1, 0, -1];
-
-const DESENHOS_SIMPLES = { ...DESENHOS_DAS_CLASSES, ...DESENHOS_DOS_AVANCADOS };
 
 const DESENHOS_ESCULPIDOS = {
   penitente: { desenhar: desenharPenitente, animacoes: ANIMACOES_DO_PENITENTE },
@@ -76,6 +78,12 @@ const DESENHOS_ESCULPIDOS = {
     desenhar: desenharIncensario,
     animacoes: ANIMACOES_DO_INCENSARIO,
     corpo: CORPO_DO_INCENSARIO,
+  },
+  // O Carneiro do Sino, que substituiu o antigo Sineiro
+  sineiro: {
+    desenhar: desenharCarneiro,
+    animacoes: ANIMACOES_DO_CARNEIRO,
+    corpo: CORPO_DO_CARNEIRO,
   },
 };
 
@@ -183,7 +191,8 @@ function criarSpriteEsculpido({ desenhar, animacoes, corpo = CORPO_PADRAO }) {
     ]),
   );
   // Quem não se importa com animação (menu e manual) usa os quadros de parado.
-  return { ...prontas.parado, animacoes: prontas, alturaDoCorpo: corpo.altura };
+  const { altura: alturaDoCorpo, meiaSombra } = corpo;
+  return { ...prontas.parado, animacoes: prontas, alturaDoCorpo, meiaSombra };
 }
 
 /** "olhos" guarda onde eles ficaram em cada quadro, porque a cabeça se mexe. */
@@ -200,12 +209,12 @@ function criarAnimacao(desenhar, poses, medidas) {
 }
 
 /**
- * Todos têm SPRITES.sineiro.normal[0], [1], [2], [3]. Os esculpidos têm também
+ * Todos têm SPRITES.mage.normal[0], [1], [2], [3]. Os inimigos têm também
  * SPRITES.penitente.animacoes.andar.normal[0], e assim por diante.
  */
 export const SPRITES = {
   ...Object.fromEntries(
-    Object.entries(DESENHOS_SIMPLES).map(([nome, desenhar]) => [
+    Object.entries(DESENHOS_DAS_CLASSES).map(([nome, desenhar]) => [
       nome,
       criarSpriteSimples(desenhar),
     ]),
@@ -216,19 +225,6 @@ export const SPRITES = {
       criarSpriteEsculpido(desenho),
     ]),
   ),
-};
-
-/** Onde fica o brilho dos olhos, a partir do canto do sprite. */
-export const OLHOS = {
-  ...OLHOS_DOS_AVANCADOS,
-  penitente: SPRITES.penitente.olhos[0],
-  lanceiro: SPRITES.lanceiro.olhos[0],
-  besteiro: SPRITES.besteiro.olhos[0],
-  zumbi: SPRITES.zumbi.olhos[0],
-  guardiao: SPRITES.guardiao.olhos[0],
-  carrasco: SPRITES.carrasco.olhos[0],
-  vulto: SPRITES.vulto.olhos[0],
-  incensario: SPRITES.incensario.olhos[0],
 };
 
 /** Personagem com a arma na mão, em um nicho de pedra, para as cartas de classe. */
@@ -285,9 +281,9 @@ function desenharNicho(contexto, largura, altura) {
 /** Tira o espaço vazio que os esculpidos têm em volta, para não encolherem no manual. */
 function recortarCorpo(sprite, corpo, folga) {
   const { largura, altura, margem, margemDeCima = MARGEM_DE_CIMA } = corpo;
-  const { atras, frente, cima = 0 } = folga;
-  const canvas = criarCanvas(atras + largura + frente, altura + cima);
-  canvas.getContext('2d').drawImage(sprite, atras - margem, cima - margemDeCima);
+  const { atras, frente, acima = 0 } = folga;
+  const canvas = criarCanvas(atras + largura + frente, altura + acima);
+  canvas.getContext('2d').drawImage(sprite, atras - margem, acima - margemDeCima);
   return canvas;
 }
 
@@ -295,10 +291,11 @@ function recortarCorpo(sprite, corpo, folga) {
 const FOLGAS_NO_RETRATO = {
   coveiro: { atras: 10, frente: 6 },
   zumbi: { atras: -8, frente: 5 }, // divide o espaço com o Coveiro, então fica sem sobra
-  guardiao: { atras: 0, frente: 18, cima: 24 },
+  guardiao: { atras: 0, frente: 18, acima: 24 },
   carrasco: { atras: 14, frente: 2 },
-  vulto: { atras: 14, frente: 10, cima: 8 },
-  incensario: { atras: -4, frente: 16, cima: 10 },
+  vulto: { atras: 14, frente: 10, acima: 8 },
+  incensario: { atras: -4, frente: 16, acima: 10 },
+  sineiro: { atras: 2, frente: 2, acima: 5 }, // os chifres passam do topo do corpo
 };
 const FOLGA_PADRAO = { atras: 5, frente: 5 };
 

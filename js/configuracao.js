@@ -178,17 +178,19 @@ export const INIMIGOS_AVANCADOS = {
     tempoRecuperando: 1.5, // guarda aberta
   },
   sineiro: {
-    nome: 'Sineiro',
-    dica: 'O sino deixa os outros mais rápidos e resistentes. Mate-o primeiro.',
+    nome: 'Carneiro do Sino',
+    dica: 'Foge de você. O sino deixa os outros mais rápidos e resistentes. Mate-o primeiro.',
     rodadaInicial: 6,
-    raio: 6,
+    raio: 7,
     vida: 55,
-    velocidade: 28,
+    velocidade: 40, // andando com o rebanho
+    velocidadeDaFuga: 52, // menor que a da classe mais lenta, para sempre dar para alcançar
     dano: 20,
     experiencia: 4,
-    distanciaMinima: 70,
-    distanciaMaxima: 130,
+    distanciaDeFuga: 80, // com o jogador mais perto que isto, ele corre
+    distanciaSegura: 105, // só para de correr depois de abrir esta distância
     tempoEntreBadaladas: 3,
+    tempoPreparando: 0.45, // parado, erguendo a cabeça para o sino bater
     alcanceDoSino: 95,
   },
   coveiro: {
@@ -263,7 +265,7 @@ export const INIMIGOS_AVANCADOS = {
   },
 };
 
-/** Reforço que o sino do Sineiro dá aos inimigos próximos. */
+/** Reforço que o Carneiro do Sino dá aos inimigos próximos. */
 export const FERVOR = {
   duracao: 3.4, // um pouco mais que o tempo entre badaladas
   multiplicadorDeVelocidade: 1.35,

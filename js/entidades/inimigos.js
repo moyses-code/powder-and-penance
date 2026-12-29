@@ -7,15 +7,12 @@
  *      ele já entra no sorteio das rodadas e no manual, então faça também 2 e 3
  *   2. comportamento: crie a classe e registre em CLASSES_POR_TIPO, neste
  *      arquivo, ou em CLASSES_AVANCADAS, em inimigosAvancados.js
- *   3. desenho: crie a função e registre em DESENHOS_DOS_AVANCADOS, em
- *      desenho/inimigosAvancados.js. É o jeito simples e serve para qualquer
- *      inimigo. Sem o registro, o jogo não abre
- *   4. se quiser, arma e brilho dos olhos: ARMAS_DOS_AVANCADOS e
- *      OLHOS_DOS_AVANCADOS, no mesmo arquivo
- *   5. se quiser animações completas, como as destes três e as do Coveiro: em vez
- *      do passo 3, copie um arquivo de
- *      desenho/comuns/, registre em DESENHOS_ESCULPIDOS e OLHOS, em
- *      desenho/sprites.js, e em ESCOLHAS, em desenho/comuns/animacoes.js
+ *   3. desenho: copie um arquivo de desenho/comuns/ ou desenho/avancados/, mude as
+ *      peças e as poses e registre em DESENHOS_ESCULPIDOS, em desenho/sprites.js.
+ *      Sem o registro, o jogo não abre
+ *   4. animação: diga em ESCOLHAS, em desenho/comuns/animacoes.js, que animação
+ *      ele mostra em cada ação
+ *   5. se quiser, a duração da morte: DURACOES, em quedas.js
  */
 
 import { moverComColisao, temCaminhoLivre } from '../mapa.js';

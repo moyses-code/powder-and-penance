@@ -50,7 +50,7 @@ import {
 } from './habilidades.js';
 import { criarObjetos } from './objetos.js';
 import { DENSIDADE, formar, pintar, tracarArcoGotico } from './pincel.js';
-import { ARMAS, OLHOS, SPRITES } from './sprites.js';
+import { ARMAS, SPRITES } from './sprites.js';
 
 const CORES = {
   perigo: '#ff9a4a', // tudo que avisa ou causa dano ao jogador
@@ -64,7 +64,7 @@ const CORES = {
   luzFria: '#8fe0f5', // Guardião e Vulto
   terra: '#5f452f',
   terraClara: '#8a6846',
-  fervor: '#ffd76a', // reforço do Sineiro
+  fervor: '#ffd76a', // reforço do Carneiro do Sino
 };
 
 const APARENCIA_DOS_PROJETEIS = {
@@ -410,27 +410,23 @@ export class Renderizador {
   }
 
   desenharInimigo(inimigo, jogador) {
-    const versoes = SPRITES[inimigo.tipo];
+    const { animacoes } = SPRITES[inimigo.tipo];
     if (inimigo.estaDerrubado()) {
-      const { animacoes } = versoes;
-      const deitado = animacoes ? animacoes[escolherVersaoDoCorpo('parado', inimigo)] : versoes;
+      if (animacoes.caido) {
+        this.desenharCaidoComPose(escolherVersao(animacoes.caido, inimigo)[0], inimigo);
+        return;
+      }
+      const deitado = animacoes[escolherVersaoDoCorpo('parado', inimigo)];
       this.desenharCaido(escolherVersao(deitado, inimigo)[0], inimigo);
       return;
     }
 
-    if (versoes.animacoes) this.desenharInimigoAnimado(inimigo, jogador, versoes.animacoes);
-    else this.desenharInimigoSimples(inimigo, versoes);
+    this.desenharInimigoAnimado(inimigo, jogador, animacoes);
 
     const estaPreso = inimigo.tipo === 'carrasco' && inimigo.acao === ACAO.RECUPERAR;
     if (inimigo.acao === ACAO.ATORDOADO || estaPreso) this.desenharAtordoamento(inimigo);
     if (inimigo.tempoDeFervor > 0) this.desenharFervor(inimigo);
     if (inimigo.tempoDoSom > 0) this.desenharBadalada(inimigo);
-  }
-
-  /** Só o Sineiro: um ciclo de caminhada. */
-  desenharInimigoSimples(inimigo, versoes) {
-    const estaAndando = inimigo.acao === ACAO.PERSEGUIR;
-    this.desenharCorpo(escolherVersao(versoes, inimigo), inimigo, inimigo.angulo, estaAndando);
   }
 
   /** Uma animação para cada ação (comuns/animacoes.js). */
@@ -503,16 +499,22 @@ export class Renderizador {
     contexto.globalAlpha = 1;
   }
 
-  /** Só quem tem animação de morte deixa algo no chão; os outros viram partículas. */
+  /** O que ficou no chão: a animação de morte ou um braço que se soltou. */
   desenharQueda(queda) {
     const { animacoes } = SPRITES[queda.tipo];
-    if (!animacoes) return;
     const animacao = animacoes[escolherAnimacaoDaQueda(queda)];
     const quadros = queda.ehVeterano ? animacao.veterano : animacao.normal;
     const quadro = Math.min(quadros.length - 1, Math.floor(queda.progresso * quadros.length));
     this.contexto.globalAlpha = queda.obterOpacidade();
     this.desenharQuadro(quadros[quadro], queda, queda.angulo);
     this.contexto.globalAlpha = 1;
+  }
+
+  /** Para quem tem um desenho próprio de caído, como o Carneiro, que tem quatro patas. */
+  desenharCaidoComPose(imagem, inimigo) {
+    this.desenharSombra(inimigo);
+    this.desenharQuadro(imagem, inimigo, inimigo.angulo);
+    desenharTontura(this.contexto, inimigo, this.tempo);
   }
 
   /** Deitado de lado no chão, sem a arma. */
@@ -567,11 +569,12 @@ export class Renderizador {
     this.desenharQuadro(quadros[quadro], corpo, angulo);
   }
 
-  desenharSombra({ x, y }) {
+  desenharSombra({ x, y, tipo }) {
     const { contexto } = this;
+    const meiaLargura = SPRITES[tipo]?.meiaSombra ?? 9;
     contexto.fillStyle = CORES.sombra;
     contexto.beginPath();
-    contexto.ellipse(x, y + 6, 9, 3.5, 0, 0, Math.PI * 2);
+    contexto.ellipse(x, y + 6, meiaLargura, 3.5, 0, 0, Math.PI * 2);
     contexto.fill();
   }
 
@@ -633,10 +636,9 @@ export class Renderizador {
     desenharBrilho(this.contexto, CORES.luzFria, x, y - 7, 15, 0.7 * forca);
   }
 
-  /** Nos animados a cabeça se mexe, então cada quadro sabe onde ficaram os olhos. */
+  /** A cabeça se mexe, então cada quadro sabe onde ficaram os olhos. */
   localizarOlhos(inimigo, jogador) {
     const { animacoes } = SPRITES[inimigo.tipo];
-    if (!animacoes) return { olhos: OLHOS[inimigo.tipo], angulo: inimigo.angulo };
     const { nome, quadro, angulo } = escolherAnimacao(inimigo, jogador);
     const { olhos } = animacoes[nome];
     return { olhos: olhos[quadro % olhos.length], angulo };
@@ -656,8 +658,9 @@ export class Renderizador {
 
   /** Marca no chão mostrando por onde vem a investida ou a seta. */
   desenharAvisoDeAtaque(inimigo) {
-    // No Coveiro, quem avisa é a própria pá, que é puxada antes de descer.
-    if (inimigo.acao !== ACAO.PREPARAR || inimigo.tipo === 'coveiro') return;
+    // No Coveiro, quem avisa é a pá, puxada antes de descer. O Carneiro só badala.
+    const avisaSemMarca = inimigo.tipo === 'coveiro' || inimigo.tipo === 'sineiro';
+    if (inimigo.acao !== ACAO.PREPARAR || avisaSemMarca) return;
 
     if (inimigo.tipo === 'carrasco') {
       this.desenharAvisoDaOnda(inimigo);

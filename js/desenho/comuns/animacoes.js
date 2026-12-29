@@ -17,6 +17,7 @@ import { misturar } from '../escultor.js';
 
 const QUADROS_POR_SEGUNDO = { parado: 6, andar: 10, investir: 14, atordoado: 7 };
 const DISTANCIA_POR_QUADRO = 2.6; // quanto anda até trocar de quadro: assim o pé não desliza
+const DISTANCIA_DO_GALOPE = 4; // o mesmo para o Carneiro correndo, que dá passos maiores
 
 /** Quantos quadros tem cada animação que toca do começo ao fim. */
 const QUADROS = {
@@ -25,6 +26,7 @@ const QUADROS = {
   recuperar: 4,
   preparoDoLanceiro: 5,
   preparoDoBesteiro: 4,
+  badalar: 6,
   preparoDoGuardiao: 4,
   cansacoDoGuardiao: 6,
   preparoDoCarrasco: 16,
@@ -114,6 +116,17 @@ const ESCOLHAS = {
     const estaPuxando = recarga > RECARGA.abaixou && recarga < RECARGA.puxou;
     if (!estaPuxando || inimigo.estaAndando || inimigo.tempoDoTranco > 0) return null;
     return { nome: 'recarregar', quadro: Math.floor(recarga * 30) % 4 };
+  },
+
+  /** O Carneiro. Nem um golpe interrompe a badalada, então o desenho também não. */
+  sineiro(inimigo) {
+    const { acao, tempoDaAcao, dados } = inimigo;
+    if (acao === ACAO.PREPARAR) {
+      const progresso = 1 - tempoDaAcao / dados.tempoPreparando;
+      return { nome: 'badalar', quadro: escolherQuadro(progresso, QUADROS.badalar) };
+    }
+    if (inimigo.tempoDoTranco > 0 || !inimigo.estaFugindo) return null;
+    return { nome: 'correr', quadro: contarPassos(inimigo, DISTANCIA_DO_GALOPE) };
   },
 
   /** Quem mostra o que ele está fazendo é a pá (ver posicionarPa). */
@@ -359,6 +372,6 @@ function repetir({ idade }, nome) {
   return { nome, quadro: Math.floor(idade * QUADROS_POR_SEGUNDO[nome]) };
 }
 
-function contarPassos({ distanciaAndada }) {
-  return Math.floor(distanciaAndada / DISTANCIA_POR_QUADRO);
+function contarPassos({ distanciaAndada }, distanciaPorQuadro = DISTANCIA_POR_QUADRO) {
+  return Math.floor(distanciaAndada / distanciaPorQuadro);
 }

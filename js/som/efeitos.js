@@ -506,7 +506,7 @@ export const EFEITOS = {
     },
   },
 
-  /** Badalada do Sineiro, grave e longa. */
+  /** Badalada do Carneiro do Sino, grave e longa. */
   sino: {
     volume: 0.27,
     intervalo: 0.4,

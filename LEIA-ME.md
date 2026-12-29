@@ -59,12 +59,11 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/desenho/personagens.js` | O desenho das 5 classes do jogador e das armas delas |
 | `js/desenho/sprites.js` | A montagem de todos os personagens em imagens |
 | `js/desenho/comuns/` | O desenho e as poses do Penitente, do Lanceiro e do Besteiro, um arquivo para cada |
-| `js/desenho/comuns/animacoes.js` | Que animação e que quadro mostrar em cada momento, também para o Coveiro e o Zumbi |
+| `js/desenho/comuns/animacoes.js` | Que animação e que quadro mostrar em cada momento, para todos os inimigos |
 | `js/desenho/comuns/armasDosComuns.js` | A lança e a besta |
-| `js/desenho/avancados/` | O desenho e as poses do Coveiro (com a pá) e do Zumbi, um arquivo para cada |
+| `js/desenho/avancados/` | O desenho e as poses do Guardião Oco (com o escudo), do Carneiro do Sino, do Coveiro (com a pá), do Zumbi, do Carrasco, do Vulto e do Incensário, um arquivo para cada |
 | `js/desenho/escultor.js` | Monta um personagem peça por peça, com volume, textura e movimento |
-| `js/desenho/materiais.js` | Cores e texturas: osso, trapo, aço, malha, penas |
-| `js/desenho/inimigosAvancados.js` | O desenho dos outros 5 inimigos avançados |
+| `js/desenho/materiais.js` | Cores e texturas: osso, trapo, aço, malha, penas, lã, bronze, pedra, véu |
 | `js/desenho/habilidades.js` | O visual das habilidades |
 | `js/desenho/cenario.js` | Chão, paredes e fachada de cada mapa |
 | `js/desenho/objetos.js` | Pilares, estátuas, túmulos e fogareiros |
@@ -73,8 +72,9 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/desenho/pincel.js` | Ferramentas de desenho usadas por todos os outros |
 | `index.html` e `css/estilo.css` | Os textos e a aparência das telas |
 
-Existem dois `habilidades.js` e dois `inimigosAvancados.js`: em `entidades/` ficam as
-regras e em `desenho/`, o visual.
+Existem dois `habilidades.js`: em `entidades/` ficam as regras e em `desenho/`, o visual.
+
+O Carneiro do Sino se chama `sineiro` no código, porque substituiu o antigo Sineiro.
 
 ## Ordem sugerida de leitura
 
@@ -101,6 +101,8 @@ regras e em `desenho/`, o visual.
 - Em `desenho/materiais.js`, mude a `quantidade` de ferrugem do `aco` para 0.5 e veja o Lanceiro.
 - Em `desenho/comuns/penitente.js`, mude os números de `golpear` e veja outro golpe.
 - Em `entidades/inimigos.js`, mude `VIDA_AO_PERDER_BRACO` e veja o Zumbi perder os braços mais cedo ou mais tarde.
+- Em `desenho/avancados/vulto.js`, mude `tamanho` em `DEDOS` e veja as garras crescerem.
+- Em `configuracao.js`, mude `velocidadeDaFuga` do Carneiro do Sino (`sineiro`) para 90 e tente alcançá-lo.
 - Em `som/efeitos.js`, mude os números de `classic` e ouça outro tiro.
 - Em `som/temas.js`, troque o `solista` do claustro por `flauta`.
 - Em `sistemas/melhorias.js`, copie um item da lista e invente uma melhoria.

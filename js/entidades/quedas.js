@@ -17,6 +17,7 @@ const DURACOES = {
   carrasco: { morrer: 1.8 },
   vulto: { morrer: 1.5 },
   incensario: { morrer: 1.9 },
+  sineiro: { morrer: 1.4 },
   zumbi: { morrer: 1.15, virarPo: 1, perderBraco1: 0.45, perderBraco2: 0.45 },
 };
 
