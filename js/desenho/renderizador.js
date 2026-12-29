@@ -62,7 +62,7 @@ const CORES = {
   olhosDeZumbi: '#b8ff8a',
   terra: '#5f452f',
   terraClara: '#8a6846',
-  fervor: '#ffd76a', // reforço do Sineiro
+  fervor: '#ffd76a', // reforço do Carneiro do Sino
 };
 
 const APARENCIA_DOS_PROJETEIS = {
@@ -410,6 +410,10 @@ export class Renderizador {
     const versoes = SPRITES[inimigo.tipo];
     if (inimigo.estaDerrubado()) {
       const { animacoes } = versoes;
+      if (animacoes?.caido) {
+        this.desenharCaidoComPose(escolherVersao(animacoes.caido, inimigo)[0], inimigo);
+        return;
+      }
       const deitado = animacoes
         ? animacoes[escolherVersaoSemMembros('parado', inimigo.membrosPerdidos)]
         : versoes;
@@ -438,7 +442,7 @@ export class Renderizador {
     this.contexto.globalAlpha = 1;
   }
 
-  /** Comuns, Coveiro e Zumbi: uma animação para cada ação (comuns/animacoes.js). */
+  /** Comuns, Carneiro, Coveiro e Zumbi: uma animação para cada ação (comuns/animacoes.js). */
   desenharInimigoAnimado(inimigo, jogador, animacoes) {
     const { nome, quadro, angulo: anguloDoCorpo } = escolherAnimacao(inimigo, jogador);
     const quadros = escolherVersao(animacoes[nome], inimigo);
@@ -466,6 +470,13 @@ export class Renderizador {
     this.contexto.globalAlpha = queda.obterOpacidade();
     this.desenharQuadro(quadros[quadro], queda, queda.angulo);
     this.contexto.globalAlpha = 1;
+  }
+
+  /** Para quem tem um desenho próprio de caído, como o Carneiro, que tem quatro patas. */
+  desenharCaidoComPose(imagem, inimigo) {
+    this.desenharSombra(inimigo);
+    this.desenharQuadro(imagem, inimigo, inimigo.angulo);
+    desenharTontura(this.contexto, inimigo, this.tempo);
   }
 
   /** Deitado de lado no chão, sem a arma. */
@@ -536,11 +547,12 @@ export class Renderizador {
     this.desenharQuadro(quadros[quadro], corpo, angulo);
   }
 
-  desenharSombra({ x, y }) {
+  desenharSombra({ x, y, tipo }) {
     const { contexto } = this;
+    const meiaLargura = SPRITES[tipo]?.meiaSombra ?? 9;
     contexto.fillStyle = CORES.sombra;
     contexto.beginPath();
-    contexto.ellipse(x, y + 6, 9, 3.5, 0, 0, Math.PI * 2);
+    contexto.ellipse(x, y + 6, meiaLargura, 3.5, 0, 0, Math.PI * 2);
     contexto.fill();
   }
 
@@ -615,8 +627,9 @@ export class Renderizador {
 
   /** Marca no chão mostrando por onde vem a investida ou a seta. */
   desenharAvisoDeAtaque(inimigo) {
-    // No Coveiro, quem avisa é a própria pá, que é puxada antes de descer.
-    if (inimigo.acao !== ACAO.PREPARAR || inimigo.tipo === 'coveiro') return;
+    // No Coveiro, quem avisa é a pá, puxada antes de descer. O Carneiro só badala.
+    const avisaSemMarca = inimigo.tipo === 'coveiro' || inimigo.tipo === 'sineiro';
+    if (inimigo.acao !== ACAO.PREPARAR || avisaSemMarca) return;
 
     if (inimigo.tipo === 'carrasco') {
       this.desenharAvisoDaOnda(inimigo);

@@ -1,6 +1,6 @@
 /**
  * ANIMAÇÕES DOS INIMIGOS: qual quadro mostrar em cada momento. Vale para os três
- * comuns, o Coveiro e o Zumbi.
+ * comuns, o Carneiro do Sino, o Coveiro e o Zumbi.
  *
  * O inimigo guarda o que está fazendo (entidades/inimigoBase.js) e aqui isso
  * vira o nome de uma animação e o número de um quadro. As poses de cada
@@ -16,9 +16,17 @@ import { misturar } from '../escultor.js';
 
 const QUADROS_POR_SEGUNDO = { parado: 6, investir: 14, atordoado: 7 };
 const DISTANCIA_POR_QUADRO = 2.6; // quanto anda até trocar de quadro: assim o pé não desliza
+const DISTANCIA_DO_GALOPE = 4; // o mesmo para o Carneiro correndo, que dá passos maiores
 
 /** Quantos quadros tem cada animação que toca do começo ao fim. */
-const QUADROS = { golpear: 5, tranco: 2, preparoDoLanceiro: 5, preparoDoBesteiro: 4, recuperar: 4 };
+const QUADROS = {
+  golpear: 5,
+  tranco: 2,
+  preparoDoLanceiro: 5,
+  preparoDoBesteiro: 4,
+  recuperar: 4,
+  badalar: 6,
+};
 
 /** Distâncias em que o Penitente começa a erguer o facão e termina de erguer. */
 const AMEACA = { inicio: 34, fim: 18, niveis: 3 };
@@ -95,6 +103,17 @@ const ESCOLHAS = {
     const estaPuxando = recarga > RECARGA.abaixou && recarga < RECARGA.puxou;
     if (!estaPuxando || inimigo.estaAndando || inimigo.tempoDoTranco > 0) return null;
     return { nome: 'recarregar', quadro: Math.floor(recarga * 30) % 4 };
+  },
+
+  /** O Carneiro. Nem um golpe interrompe a badalada, então o desenho também não. */
+  sineiro(inimigo) {
+    const { acao, tempoDaAcao, dados } = inimigo;
+    if (acao === ACAO.PREPARAR) {
+      const progresso = 1 - tempoDaAcao / dados.tempoPreparando;
+      return { nome: 'badalar', quadro: escolherQuadro(progresso, QUADROS.badalar) };
+    }
+    if (inimigo.tempoDoTranco > 0 || !inimigo.estaFugindo) return null;
+    return { nome: 'correr', quadro: contarPassos(inimigo, DISTANCIA_DO_GALOPE) };
   },
 
   /** Quem mostra o que ele está fazendo é a pá (ver posicionarPa). */
@@ -249,6 +268,6 @@ function repetir({ idade }, nome) {
   return { nome, quadro: Math.floor(idade * QUADROS_POR_SEGUNDO[nome]) };
 }
 
-function contarPassos({ distanciaAndada }) {
-  return Math.floor(distanciaAndada / DISTANCIA_POR_QUADRO);
+function contarPassos({ distanciaAndada }, distanciaPorQuadro = DISTANCIA_POR_QUADRO) {
+  return Math.floor(distanciaAndada / distanciaPorQuadro);
 }

@@ -5,8 +5,8 @@
  *  - SIMPLES: as classes do jogador (personagens.js) e quase todos os inimigos
  *    avançados (inimigosAvancados.js). Uma função que recebe o "passo" e só anima
  *    as pernas.
- *  - ESCULPIDOS: Penitente, Lanceiro e Besteiro (pasta comuns/), Coveiro e Zumbi
- *    (pasta avancados/). Uma função que recebe uma "pose" e uma lista de
+ *  - ESCULPIDOS: Penitente, Lanceiro e Besteiro (pasta comuns/), Carneiro do
+ *    Sino, Coveiro e Zumbi (pasta avancados/). Uma função que recebe uma "pose" e uma lista de
  *    animações: andar, atacar, morrer etc.
  *
  * Todos olham para a direita; o jogo espelha. Para usar um desenho seu no
@@ -15,6 +15,11 @@
  * Medidas em pixels de arte: 48 de largura, 54 de altura, pés em y = 51.
  */
 
+import {
+  ANIMACOES_DO_CARNEIRO,
+  CORPO_DO_CARNEIRO,
+  desenharCarneiro,
+} from './avancados/carneiro.js';
 import {
   ANIMACOES_DO_COVEIRO,
   CORPO_DO_COVEIRO,
@@ -50,6 +55,11 @@ const DESENHOS_ESCULPIDOS = {
   besteiro: { desenhar: desenharBesteiro, animacoes: ANIMACOES_DO_BESTEIRO },
   coveiro: { desenhar: desenharCoveiro, animacoes: ANIMACOES_DO_COVEIRO, corpo: CORPO_DO_COVEIRO },
   zumbi: { desenhar: desenharZumbi, animacoes: ANIMACOES_DO_ZUMBI },
+  sineiro: {
+    desenhar: desenharCarneiro,
+    animacoes: ANIMACOES_DO_CARNEIRO,
+    corpo: CORPO_DO_CARNEIRO,
+  },
 };
 
 /**
@@ -157,7 +167,8 @@ function criarSpriteEsculpido({ desenhar, animacoes, corpo = CORPO_PADRAO }) {
     ]),
   );
   // Quem não se importa com animação (menu e manual) usa os quadros de parado.
-  return { ...prontas.parado, animacoes: prontas, alturaDoCorpo: corpo.altura };
+  const { altura: alturaDoCorpo, meiaSombra } = corpo;
+  return { ...prontas.parado, animacoes: prontas, alturaDoCorpo, meiaSombra };
 }
 
 /** "olhos" guarda onde eles ficaram em cada quadro, porque a cabeça se mexe. */
@@ -199,6 +210,7 @@ export const OLHOS = {
   lanceiro: SPRITES.lanceiro.olhos[0],
   besteiro: SPRITES.besteiro.olhos[0],
   zumbi: SPRITES.zumbi.olhos[0],
+  sineiro: SPRITES.sineiro.olhos[0],
 };
 
 /** Personagem com a arma na mão, em um nicho de pedra, para as cartas de classe. */
@@ -254,8 +266,9 @@ function desenharNicho(contexto, largura, altura) {
 
 /** Tira o espaço vazio que os esculpidos têm em volta, para não encolherem no manual. */
 function recortarCorpo(sprite, { largura, altura, margem }, folga) {
-  const canvas = criarCanvas(folga.atras + largura + folga.frente, altura);
-  canvas.getContext('2d').drawImage(sprite, folga.atras - margem, -MARGEM_DE_CIMA);
+  const { atras, frente, acima = 0 } = folga;
+  const canvas = criarCanvas(atras + largura + frente, altura + acima);
+  canvas.getContext('2d').drawImage(sprite, atras - margem, acima - MARGEM_DE_CIMA);
   return canvas;
 }
 
@@ -263,6 +276,7 @@ function recortarCorpo(sprite, { largura, altura, margem }, folga) {
 const FOLGAS_NO_RETRATO = {
   coveiro: { atras: 10, frente: 6 },
   zumbi: { atras: -8, frente: 5 }, // divide o espaço com o Coveiro, então fica sem sobra
+  sineiro: { atras: 2, frente: 2, acima: 5 }, // os chifres passam do topo do corpo
 };
 const FOLGA_PADRAO = { atras: 5, frente: 5 };
 

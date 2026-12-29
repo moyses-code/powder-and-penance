@@ -12,10 +12,10 @@
  *      inimigo. Sem o registro, o jogo não abre
  *   4. se quiser, arma e brilho dos olhos: ARMAS_DOS_AVANCADOS e
  *      OLHOS_DOS_AVANCADOS, no mesmo arquivo
- *   5. se quiser animações completas, como as destes três e as do Coveiro: em vez
- *      do passo 3, copie um arquivo de
- *      desenho/comuns/, registre em DESENHOS_ESCULPIDOS e OLHOS, em
- *      desenho/sprites.js, e em ESCOLHAS, em desenho/comuns/animacoes.js
+ *   5. se quiser animações completas, como as destes três, do Carneiro e do
+ *      Coveiro: em vez do passo 3, copie um arquivo de desenho/comuns/ e
+ *      registre em DESENHOS_ESCULPIDOS e OLHOS, em desenho/sprites.js, e em
+ *      ESCOLHAS, em desenho/comuns/animacoes.js
  */
 
 import { moverComColisao, temCaminhoLivre } from '../mapa.js';
