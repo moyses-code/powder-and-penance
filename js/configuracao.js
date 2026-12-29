@@ -196,7 +196,7 @@ export const INIMIGOS_AVANCADOS = {
     dica: 'Bate a pá no chão e ergue zumbis sem parar. Se ele cair, os dele viram pó.',
     rodadaInicial: 11,
     raio: 5,
-    vida: 60,
+    vida: 70,
     velocidade: 30,
     dano: 20,
     experiencia: 5,

@@ -13,6 +13,10 @@ const DURACAO_PADRAO = 0.75;
 /** Em segundos. Só para quem não usa a padrão. */
 const DURACOES = {
   coveiro: { morrer: 1.5 },
+  guardiao: { morrer: 1.7 },
+  carrasco: { morrer: 1.8 },
+  vulto: { morrer: 1.5 },
+  incensario: { morrer: 1.9 },
   zumbi: { morrer: 1.15, virarPo: 1, perderBraco1: 0.45, perderBraco2: 0.45 },
 };
 

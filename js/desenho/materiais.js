@@ -41,6 +41,14 @@ const TEXTURAS = {
   /** Cota de malha: anéis alternados. */
   aneis: (x, y) => ((x + Math.floor(y / 2)) % 2 === 0 ? 0.55 : -0.55),
 
+  /** Pedra bruta: camadas deitadas, com degraus claros e fendas escuras. */
+  lascas(x, y) {
+    const degrau = (y + Math.floor(x / 6)) % 6;
+    if (degrau === 0) return 0.45;
+    if (degrau === 1) return -0.35;
+    return sortearPorPixel(Math.floor(x / 2), y) > 0.93 ? -0.7 : 0;
+  },
+
   /** Pó e terra solta: grãos claros e escuros misturados. */
   graos(x, y) {
     const sorteio = sortearPorPixel(x, y);
@@ -151,5 +159,80 @@ export const MATERIAIS = {
   calcaVelha: {
     tons: ['#1d1a18', '#302c29', '#48433c', '#625b51', '#7d7567'],
     textura: TEXTURAS.trama,
+  },
+
+  /* ---------- Guardião Oco ---------- */
+
+  armaduraOca: {
+    tons: ['#20262f', '#3a434f', '#5f6b77', '#8c9aa4', '#c6d3d9'],
+    textura: TEXTURAS.riscos,
+    manchas: { tons: FERRUGEM, quantidade: 0.04 },
+  },
+  pedraLascada: {
+    tons: ['#1d2124', '#363c3f', '#585f60', '#828985', '#b7bbb2'],
+    textura: TEXTURAS.lascas,
+    manchas: { tons: ['#1c2419', '#303f28', '#4b5f38', '#6b8049', '#8ea163'], quantidade: 0.07 },
+  },
+  musgo: {
+    tons: ['#1a2617', '#2f4426', '#4a6436', '#6d8848', '#97ad66'],
+    textura: TEXTURAS.graos,
+  },
+  panoFrio: {
+    tons: ['#12151d', '#1f2430', '#303747', '#465063', '#626d80'],
+    textura: TEXTURAS.trama,
+  },
+
+  /* ---------- Carrasco ---------- */
+
+  peleHumana: {
+    tons: ['#3d2a2c', '#6b4a44', '#9a7463', '#bf9880', '#e0bfa2'],
+    textura: TEXTURAS.poros,
+  },
+  capuzVermelho: {
+    tons: ['#260a12', '#43121b', '#681d28', '#8c3039', '#b04e50'],
+    textura: TEXTURAS.trama,
+  },
+  couroManchado: {
+    tons: ['#1b1110', '#33201a', '#513526', '#744e35', '#99704c'],
+    textura: TEXTURAS.veios,
+    manchas: { tons: ['#1c090c', '#360e13', '#54161c', '#722228', '#8c3635'], quantidade: 0.22 },
+  },
+
+  /* ---------- Vulto ---------- */
+
+  veu: {
+    tons: ['#39426a', '#5d6c9b', '#8a9cc8', '#b8c8e6', '#e6eefb'],
+    textura: TEXTURAS.trama,
+  },
+  vestidoDeNoiva: {
+    tons: ['#2f3252', '#4f5680', '#7a83ad', '#a6afce', '#d6dcec'],
+    textura: TEXTURAS.trama,
+  },
+  carneMorta: {
+    tons: ['#241f2b', '#453c4a', '#706270', '#a08e94', '#cfbfb8'],
+    textura: TEXTURAS.poros,
+  },
+  unhaPodre: {
+    tons: ['#1c1210', '#3d2418', '#6b4024', '#9c6a38', '#c99a5a'],
+    textura: TEXTURAS.veios,
+  },
+  florSeca: {
+    tons: ['#2a171b', '#4b2529', '#6f3a3a', '#94594d', '#b98a6c'],
+    textura: TEXTURAS.graos,
+  },
+
+  /* ---------- Incensário ---------- */
+
+  mantoClaro: {
+    tons: ['#3b2e28', '#665546', '#948069', '#bfab89', '#e5d6b3'],
+    textura: TEXTURAS.trama,
+  },
+  queimado: {
+    tons: ['#0e0a0a', '#1c1413', '#2e211e', '#46332c', '#65493b'],
+    textura: TEXTURAS.graos,
+  },
+  cinza: {
+    tons: ['#2a2828', '#474443', '#6b6764', '#96918b', '#c3beb5'],
+    textura: TEXTURAS.graos,
   },
 };

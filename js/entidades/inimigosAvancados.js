@@ -23,6 +23,12 @@ import { Brasa, OndaDeChoque } from './zonas.js';
 /** Tempo, em segundos, que o anel da badalada leva para se abrir. */
 export const DURACAO_DO_SOM = 0.7;
 
+/** Parte da vida em que a armadura do Guardião racha mais. É só visual. */
+const VIDA_AO_RACHAR = [0.66, 0.33];
+
+/** Quanto o Carrasco anda entre uma pisada e outra: meio ciclo da animação. */
+const DISTANCIA_POR_PISADA = 13;
+
 /** Diferença entre dois ângulos, sempre de -180° a 180° (em radianos). */
 function calcularDiferenca(angulo, referencia) {
   const diferenca = angulo - referencia;
@@ -40,6 +46,12 @@ function calcularAnguloAte(origem, destino) {
  * por trás; e, depois da investida, fica um tempo com a guarda aberta.
  */
 class GuardiaoOco extends Inimigo {
+  constructor(...argumentos) {
+    super(...argumentos);
+    this.vidaInicial = this.vida;
+    this.rachaduras = 0; // só visual: de 0 a 2, por onde a luz escapa
+  }
+
   agir(dt, jogo) {
     const { jogador, navegacao } = jogo;
 
@@ -102,6 +114,8 @@ class GuardiaoOco extends Inimigo {
       return;
     }
     super.receberDano(quantidade, anguloDoAtaque, jogo, forcaDoEmpurrao);
+    const parteDaVida = this.vida / this.vidaInicial;
+    this.rachaduras = VIDA_AO_RACHAR.filter((limite) => parteDaVida <= limite).length;
   }
 }
 
@@ -235,7 +249,9 @@ class Carrasco extends Inimigo {
           this.mudarAcao(ACAO.PREPARAR, this.dados.tempoPreparando);
           jogo.tocarSom('erguerMachado', { x: this.x });
         } else {
+          const pisadas = this.contarPisadas();
           this.perseguir(dt, jogo);
+          if (this.contarPisadas() > pisadas) this.levantarPoeira(jogo);
         }
         break;
       }
@@ -245,6 +261,14 @@ class Carrasco extends Inimigo {
       default:
         if (this.tempoDaAcao === 0) this.mudarAcao(ACAO.PERSEGUIR);
     }
+  }
+
+  contarPisadas() {
+    return Math.floor(this.distanciaAndada / DISTANCIA_POR_PISADA);
+  }
+
+  levantarPoeira(jogo) {
+    for (const lado of [-7, 0, 7]) jogo.soltarPoeira(this.x + lado, this.y + 6);
   }
 
   golpearOChao(jogo) {

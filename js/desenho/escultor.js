@@ -33,6 +33,7 @@ export class Escultor {
     this.contexto = this.canvas.getContext('2d');
     this.imagem = this.contexto.createImageData(largura, altura);
     this.movimentos = []; // aplicados a cada ponto, do último para o primeiro
+    this.usado = { esquerda: largura, direita: 0, topo: altura, base: 0 }; // onde há pintura
     this.marcas = {}; // pontos que o jogo precisa achar depois, como os olhos
     this.graos = []; // pó no ar (ver "esfarelar"); fica sem contorno
     this.vaos = new Set(); // buracos abertos pelo pó, que também ficam sem contorno
@@ -182,12 +183,7 @@ export class Escultor {
   /** Polígono de cor lisa, para buracos e sombras. */
   vazio(cor, pontos) {
     const contorno = pontos.map((ponto) => this.posicionar(ponto));
-    const area = calcularArea(contorno);
-    for (let y = area.topo; y <= area.base; y++) {
-      for (let x = area.esquerda; x <= area.direita; x++) {
-        if (estaDentro(contorno, x + 0.5, y + 0.5)) this.pintarPixel(x, y, cor);
-      }
-    }
+    percorrerPoligono(contorno, calcularArea(contorno), (x, y) => this.pintarPixel(x, y, cor));
   }
 
   /** Linha de 1 pixel de espessura: correntes, costuras e a corda da besta. */
@@ -204,6 +200,12 @@ export class Escultor {
 
   pintarPixel(x, y, cor) {
     if (x < 0 || y < 0 || x >= this.largura || y >= this.altura) return;
+    const { usado } = this;
+    if (x < usado.esquerda) usado.esquerda = x;
+    if (x > usado.direita) usado.direita = x;
+    if (y < usado.topo) usado.topo = y;
+    if (y > usado.base) usado.base = y;
+
     const [vermelho, verde, azul] = separarCanais(cor);
     const { data } = this.imagem;
     const posicao = (y * this.largura + x) * 4;
@@ -216,9 +218,10 @@ export class Escultor {
   /**
    * Transforma em pó o que já foi desenhado, de cima para baixo. "parte" vai de
    * 0 (inteiro) a 1 (não sobrou nada). Cada pixel que se solta ainda voa um
-   * pouco, levado para trás, antes de sumir.
+   * pouco, levado para trás, antes de sumir. "cor" e "subida" mudam o que sobra:
+   * pó que assenta, fumaça que sobe ou cinza.
    */
-  esfarelar(parte, { topo, chao }) {
+  esfarelar(parte, { topo, chao, cor = COR_DO_PO, subida = 7 }) {
     const TEMPO_NO_AR = 0.3;
     const QUANTOS_VOAM = 0.45;
     const { largura, altura, imagem } = this;
@@ -243,25 +246,34 @@ export class Escultor {
         const voo = tempoSolto / TEMPO_NO_AR;
         this.graos.push({
           x: Math.round(x - voo * (4 + sorteio * 26)),
-          y: Math.round(y - voo * 7 + voo ** 2 * 5),
-          // Perde a cor enquanto voa, até ficar cinza de pó.
-          canais: canais.map((canal, indice) => misturar(canal, COR_DO_PO[indice], voo)),
+          y: Math.round(y - voo * subida + voo ** 2 * 5),
+          // Perde a cor enquanto voa, até ficar da cor do pó.
+          canais: canais.map((canal, indice) => misturar(canal, cor[indice], voo)),
         });
       }
     }
+  }
+
+  /** Apaga o que já foi desenhado abaixo de "chao": serve para fincar uma lâmina. */
+  enterrar(chao) {
+    const primeiraLinha = Math.round(chao + this.origem.y);
+    this.imagem.data.fill(0, Math.max(0, primeiraLinha) * this.largura * 4);
   }
 
   /* ---------- Final ---------- */
 
   /** Fecha o desenho com um contorno de 1 pixel e devolve o canvas. */
   finalizar() {
-    const { largura, altura, imagem } = this;
+    const { largura, altura, imagem, usado } = this;
     const original = imagem.data.slice();
     const temCor = (x, y) =>
       x >= 0 && y >= 0 && x < largura && y < altura && original[(y * largura + x) * 4 + 3] > 0;
 
-    for (let y = 0; y < altura; y++) {
-      for (let x = 0; x < largura; x++) {
+    // Só a parte pintada, com 1 pixel a mais de cada lado: o resto do canvas é vazio.
+    const ultimaLinha = Math.min(altura - 1, usado.base + 1);
+    const ultimaColuna = Math.min(largura - 1, usado.direita + 1);
+    for (let y = Math.max(0, usado.topo - 1); y <= ultimaLinha; y++) {
+      for (let x = Math.max(0, usado.esquerda - 1); x <= ultimaColuna; x++) {
         if (temCor(x, y) || this.vaos.has(y * largura + x)) continue;
         const encostaNoDesenho =
           temCor(x - 1, y) || temCor(x + 1, y) || temCor(x, y - 1) || temCor(x, y + 1);
@@ -357,35 +369,44 @@ function calcularArea(pontos) {
 }
 
 /**
- * Traça uma linha do ponto para a direita e conta quantas bordas ela cruza:
- * número ímpar quer dizer que o ponto está dentro.
+ * Chama "pintar(x, y)" para cada pixel do polígono. Em vez de testar pixel por
+ * pixel, acha onde cada linha cruza as bordas: entre o 1º e o 2º cruzamento está
+ * dentro, entre o 2º e o 3º está fora, e assim por diante.
  */
-function estaDentro(contorno, x, y) {
-  let dentro = false;
+function percorrerPoligono(contorno, { topo, base }, pintar) {
+  const MEIO = 0.5; // vale o centro do pixel
+  for (let y = topo; y <= base; y++) {
+    const cruzamentos = calcularCruzamentos(contorno, y + MEIO);
+    for (let i = 0; i + 1 < cruzamentos.length; i += 2) {
+      const fim = cruzamentos[i + 1];
+      for (let x = Math.ceil(cruzamentos[i] - MEIO); x + MEIO < fim; x++) pintar(x, y);
+    }
+  }
+}
+
+/** Em que x a linha horizontal "y" cruza cada borda, da esquerda para a direita. */
+function calcularCruzamentos(contorno, y) {
+  const cruzamentos = [];
   for (let i = 0, anterior = contorno.length - 1; i < contorno.length; anterior = i++) {
     const [atualX, atualY] = contorno[i];
     const [anteriorX, anteriorY] = contorno[anterior];
     if (atualY > y === anteriorY > y) continue;
-    const cruzaEm = ((anteriorX - atualX) * (y - atualY)) / (anteriorY - atualY) + atualX;
-    if (x < cruzaEm) dentro = !dentro;
+    cruzamentos.push(((anteriorX - atualX) * (y - atualY)) / (anteriorY - atualY) + atualX);
   }
-  return dentro;
+  return cruzamentos.sort((a, b) => a - b);
 }
 
 /**
  * Responde se um pixel faz parte da peça. A conta é feita uma vez para cada um e
  * guardada, porque a luz pergunta também pelos quatro vizinhos.
  */
-function criarMascara(contorno, { esquerda, direita, topo, base }) {
+function criarMascara(contorno, area) {
+  const { esquerda, direita, topo, base } = area;
   const largura = direita - esquerda + 1;
   const pixels = new Uint8Array(largura * (base - topo + 1));
-  for (let y = topo; y <= base; y++) {
-    for (let x = esquerda; x <= direita; x++) {
-      if (estaDentro(contorno, x + 0.5, y + 0.5)) {
-        pixels[(y - topo) * largura + (x - esquerda)] = 1;
-      }
-    }
-  }
+  percorrerPoligono(contorno, area, (x, y) => {
+    pixels[(y - topo) * largura + (x - esquerda)] = 1;
+  });
   return (x, y) => {
     if (x < esquerda || x > direita || y < topo || y > base) return false;
     return pixels[(y - topo) * largura + (x - esquerda)] === 1;

@@ -2,12 +2,10 @@
  * SPRITES: transforma os desenhos em imagens, uma única vez, quando o jogo abre.
  *
  * Existem dois tipos de personagem:
- *  - SIMPLES: as classes do jogador (personagens.js) e quase todos os inimigos
- *    avançados (inimigosAvancados.js). Uma função que recebe o "passo" e só anima
- *    as pernas.
- *  - ESCULPIDOS: Penitente, Lanceiro e Besteiro (pasta comuns/), Coveiro e Zumbi
- *    (pasta avancados/). Uma função que recebe uma "pose" e uma lista de
- *    animações: andar, atacar, morrer etc.
+ *  - SIMPLES: as classes do jogador (personagens.js) e o Sineiro
+ *    (inimigosAvancados.js). Uma função que recebe o "passo" e só anima as pernas.
+ *  - ESCULPIDOS: os inimigos das pastas comuns/ e avancados/. Uma função que
+ *    recebe uma "pose" e uma lista de animações: andar, atacar, morrer etc.
  *
  * Todos olham para a direita; o jogo espelha. Para usar um desenho seu no
  * futuro, troque a função por uma imagem do mesmo tamanho.
@@ -16,23 +14,36 @@
  */
 
 import {
+  ANIMACOES_DO_CARRASCO,
+  CORPO_DO_CARRASCO,
+  desenharCarrasco,
+} from './avancados/carrasco.js';
+import {
   ANIMACOES_DO_COVEIRO,
   CORPO_DO_COVEIRO,
   PA,
   desenharCoveiro,
 } from './avancados/coveiro.js';
+import {
+  ANIMACOES_DO_GUARDIAO,
+  CORPO_DO_GUARDIAO,
+  ESCUDO,
+  QUADRO_DO_ESCUDO,
+  desenharGuardiao,
+} from './avancados/guardiao.js';
+import {
+  ANIMACOES_DO_INCENSARIO,
+  CORPO_DO_INCENSARIO,
+  desenharIncensario,
+} from './avancados/incensario.js';
+import { ANIMACOES_DO_VULTO, CORPO_DO_VULTO, desenharVulto } from './avancados/vulto.js';
 import { ANIMACOES_DO_ZUMBI, desenharZumbi } from './avancados/zumbi.js';
 import { ARMAS_DOS_COMUNS } from './comuns/armasDosComuns.js';
 import { ANIMACOES_DO_BESTEIRO, desenharBesteiro } from './comuns/besteiro.js';
 import { ANIMACOES_DO_LANCEIRO, desenharLanceiro } from './comuns/lanceiro.js';
 import { ANIMACOES_DO_PENITENTE, desenharPenitente } from './comuns/penitente.js';
 import { Escultor } from './escultor.js';
-import {
-  ARMAS_DOS_AVANCADOS,
-  DESENHOS_DOS_AVANCADOS,
-  OLHOS_DOS_AVANCADOS,
-  TAMANHOS_DOS_AVANCADOS,
-} from './inimigosAvancados.js';
+import { DESENHOS_DOS_AVANCADOS, OLHOS_DOS_AVANCADOS } from './inimigosAvancados.js';
 import { DESENHOS_DAS_ARMAS, DESENHOS_DAS_CLASSES, DESENHOS_DOS_MEMBROS } from './personagens.js';
 import { DENSIDADE, criarCanvas, finalizarArte, pintar, tracarArcoGotico } from './pincel.js';
 
@@ -50,20 +61,37 @@ const DESENHOS_ESCULPIDOS = {
   besteiro: { desenhar: desenharBesteiro, animacoes: ANIMACOES_DO_BESTEIRO },
   coveiro: { desenhar: desenharCoveiro, animacoes: ANIMACOES_DO_COVEIRO, corpo: CORPO_DO_COVEIRO },
   zumbi: { desenhar: desenharZumbi, animacoes: ANIMACOES_DO_ZUMBI },
+  guardiao: {
+    desenhar: desenharGuardiao,
+    animacoes: ANIMACOES_DO_GUARDIAO,
+    corpo: CORPO_DO_GUARDIAO,
+  },
+  carrasco: {
+    desenhar: desenharCarrasco,
+    animacoes: ANIMACOES_DO_CARRASCO,
+    corpo: CORPO_DO_CARRASCO,
+  },
+  vulto: { desenhar: desenharVulto, animacoes: ANIMACOES_DO_VULTO, corpo: CORPO_DO_VULTO },
+  incensario: {
+    desenhar: desenharIncensario,
+    animacoes: ANIMACOES_DO_INCENSARIO,
+    corpo: CORPO_DO_INCENSARIO,
+  },
 };
 
 /**
  * Os esculpidos usam um canvas maior que o corpo: sobra espaço para a lâmina
- * erguida e para a capa ao vento. "margem" é essa sobra, de cada lado.
+ * erguida e para a capa ao vento. "margem" é essa sobra, de cada lado, e
+ * "margemDeCima" (opcional) é a que fica acima da cabeça.
  */
 const CORPO_PADRAO = { largura: LARGURA, altura: ALTURA, margem: 16 };
 const MARGEM_DE_CIMA = 18;
 
-function calcularCanvas({ largura, altura, margem, corDoContorno }) {
+function calcularCanvas({ largura, altura, margem, margemDeCima = MARGEM_DE_CIMA, corDoContorno }) {
   return {
     largura: largura + margem * 2,
-    altura: altura + MARGEM_DE_CIMA,
-    origem: { x: margem, y: MARGEM_DE_CIMA }, // o canto do corpo
+    altura: altura + margemDeCima,
+    origem: { x: margem, y: margemDeCima }, // o canto do corpo
     corDoContorno,
   };
 }
@@ -74,8 +102,7 @@ function calcularCanvas({ largura, altura, margem, corDoContorno }) {
 export const ARMAS = {
   ...criarArmas(DESENHOS_DAS_ARMAS),
   ...criarArmas(DESENHOS_DOS_MEMBROS),
-  ...criarArmas(ARMAS_DOS_AVANCADOS),
-  ...criarArmasEsculpidas({ ...ARMAS_DOS_COMUNS, coveiro: PA }),
+  ...criarArmasEsculpidas({ ...ARMAS_DOS_COMUNS, coveiro: PA, guardiao: ESCUDO }),
 };
 
 function criarArmas(desenhos) {
@@ -142,10 +169,9 @@ function criarVersoes(quadros) {
   };
 }
 
-function criarSpriteSimples(nome, desenhar) {
-  const tamanho = TAMANHOS_DOS_AVANCADOS[nome] ?? { largura: LARGURA, altura: ALTURA };
-  const quadros = criarQuadros(desenhar, tamanho);
-  return { ...criarVersoes(quadros), alturaDoCorpo: tamanho.altura };
+function criarSpriteSimples(desenhar) {
+  const quadros = criarQuadros(desenhar, { largura: LARGURA, altura: ALTURA });
+  return { ...criarVersoes(quadros), alturaDoCorpo: ALTURA };
 }
 
 function criarSpriteEsculpido({ desenhar, animacoes, corpo = CORPO_PADRAO }) {
@@ -174,14 +200,14 @@ function criarAnimacao(desenhar, poses, medidas) {
 }
 
 /**
- * Todos têm SPRITES.vulto.normal[0], [1], [2], [3]. Os esculpidos têm também
+ * Todos têm SPRITES.sineiro.normal[0], [1], [2], [3]. Os esculpidos têm também
  * SPRITES.penitente.animacoes.andar.normal[0], e assim por diante.
  */
 export const SPRITES = {
   ...Object.fromEntries(
     Object.entries(DESENHOS_SIMPLES).map(([nome, desenhar]) => [
       nome,
-      criarSpriteSimples(nome, desenhar),
+      criarSpriteSimples(desenhar),
     ]),
   ),
   ...Object.fromEntries(
@@ -199,6 +225,10 @@ export const OLHOS = {
   lanceiro: SPRITES.lanceiro.olhos[0],
   besteiro: SPRITES.besteiro.olhos[0],
   zumbi: SPRITES.zumbi.olhos[0],
+  guardiao: SPRITES.guardiao.olhos[0],
+  carrasco: SPRITES.carrasco.olhos[0],
+  vulto: SPRITES.vulto.olhos[0],
+  incensario: SPRITES.incensario.olhos[0],
 };
 
 /** Personagem com a arma na mão, em um nicho de pedra, para as cartas de classe. */
@@ -253,22 +283,28 @@ function desenharNicho(contexto, largura, altura) {
 }
 
 /** Tira o espaço vazio que os esculpidos têm em volta, para não encolherem no manual. */
-function recortarCorpo(sprite, { largura, altura, margem }, folga) {
-  const canvas = criarCanvas(folga.atras + largura + folga.frente, altura);
-  canvas.getContext('2d').drawImage(sprite, folga.atras - margem, -MARGEM_DE_CIMA);
+function recortarCorpo(sprite, corpo, folga) {
+  const { largura, altura, margem, margemDeCima = MARGEM_DE_CIMA } = corpo;
+  const { atras, frente, cima = 0 } = folga;
+  const canvas = criarCanvas(atras + largura + frente, altura + cima);
+  canvas.getContext('2d').drawImage(sprite, atras - margem, cima - margemDeCima);
   return canvas;
 }
 
-/** Quanto cada um passa dos lados do corpo: o facão, a capa, o braço, a pá. */
+/** Quanto cada um passa do corpo: o facão, a capa, o braço, a pá, o escudo. */
 const FOLGAS_NO_RETRATO = {
   coveiro: { atras: 10, frente: 6 },
   zumbi: { atras: -8, frente: 5 }, // divide o espaço com o Coveiro, então fica sem sobra
+  guardiao: { atras: 0, frente: 18, cima: 24 },
+  carrasco: { atras: 14, frente: 2 },
+  vulto: { atras: 14, frente: 10, cima: 8 },
+  incensario: { atras: -4, frente: 16, cima: 10 },
 };
 const FOLGA_PADRAO = { atras: 5, frente: 5 };
 
 /**
- * Desenho do inimigo para o manual. Só o Coveiro aparece com a arma, porque a
- * pá e o braço que a segura fazem parte do visual dele.
+ * Desenho do inimigo para o manual. Coveiro e Guardião aparecem com a pá e com o
+ * escudo, que fazem parte do visual deles.
  */
 export function criarRetratoDoInimigo(tipo) {
   const esculpido = DESENHOS_ESCULPIDOS[tipo];
@@ -278,6 +314,7 @@ export function criarRetratoDoInimigo(tipo) {
   const folga = FOLGAS_NO_RETRATO[tipo] ?? FOLGA_PADRAO;
   const canvas = recortarCorpo(SPRITES[tipo].normal[0], corpo, folga);
   if (tipo === 'coveiro') apoiarPaNoOmbro(canvas, corpo, folga);
+  if (tipo === 'guardiao') apoiarEscudoNoChao(canvas, corpo, folga);
   return canvas;
 }
 
@@ -293,4 +330,11 @@ function apoiarPaNoOmbro(canvas, corpo, folga) {
   contexto.rotate(poses.noOmbro);
   contexto.scale(1, -1); // apontando para trás, como em desenharArma
   contexto.drawImage(imagem, -cabo.x, -cabo.y);
+}
+
+function apoiarEscudoNoChao(canvas, corpo, folga) {
+  const { quadros, cabo } = ARMAS.guardiao;
+  const imagem = quadros[QUADRO_DO_ESCUDO.DE_LADO];
+  const x = folga.atras + corpo.largura - 2;
+  canvas.getContext('2d').drawImage(imagem, x - cabo.x, canvas.height - 2 - cabo.y);
 }

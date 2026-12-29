@@ -1,6 +1,6 @@
 /**
- * ANIMAÇÕES DOS INIMIGOS: qual quadro mostrar em cada momento. Vale para os três
- * comuns, o Coveiro e o Zumbi.
+ * ANIMAÇÕES DOS INIMIGOS: qual quadro mostrar em cada momento. Vale para todos os
+ * que têm animações completas (DESENHOS_ESCULPIDOS, em ../sprites.js).
  *
  * O inimigo guarda o que está fazendo (entidades/inimigoBase.js) e aqui isso
  * vira o nome de uma animação e o número de um quadro. As poses de cada
@@ -11,14 +11,27 @@
 
 import { ACAO, DURACAO_DO_GOLPE, DURACAO_DO_TRANCO } from '../../entidades/inimigoBase.js';
 import { limitar } from '../../mapa.js';
+import { QUADRO_DO_ESCUDO } from '../avancados/guardiao.js';
 import { QUADRO_DA_BESTA } from './armasDosComuns.js';
 import { misturar } from '../escultor.js';
 
-const QUADROS_POR_SEGUNDO = { parado: 6, investir: 14, atordoado: 7 };
+const QUADROS_POR_SEGUNDO = { parado: 6, andar: 10, investir: 14, atordoado: 7 };
 const DISTANCIA_POR_QUADRO = 2.6; // quanto anda até trocar de quadro: assim o pé não desliza
 
 /** Quantos quadros tem cada animação que toca do começo ao fim. */
-const QUADROS = { golpear: 5, tranco: 2, preparoDoLanceiro: 5, preparoDoBesteiro: 4, recuperar: 4 };
+const QUADROS = {
+  golpear: 5,
+  tranco: 2,
+  recuperar: 4,
+  preparoDoLanceiro: 5,
+  preparoDoBesteiro: 4,
+  preparoDoGuardiao: 4,
+  cansacoDoGuardiao: 6,
+  preparoDoCarrasco: 16,
+  cuteloPreso: 20,
+  preparoDoVulto: 7,
+  cansacoDoVulto: 6,
+};
 
 /** Distâncias em que o Penitente começa a erguer o facão e termina de erguer. */
 const AMEACA = { inicio: 34, fim: 18, niveis: 3 };
@@ -34,12 +47,18 @@ export function escolherAnimacao(inimigo, jogador) {
   const escolherAcao = ESCOLHAS[inimigo.tipo];
   const escolha =
     escolherAcao(inimigo, jogador) ?? escolherTranco(inimigo) ?? escolherPassoOuDescanso(inimigo);
-  const nome = escolherVersaoSemMembros(escolha.nome, inimigo.membrosPerdidos);
+  const nome = escolherVersaoDoCorpo(escolha.nome, inimigo);
   return { angulo: inimigo.angulo, ...escolha, nome };
 }
 
+/** O corpo muda com os ferimentos: o Zumbi perde membros e o Guardião racha. */
+export function escolherVersaoDoCorpo(nome, { membrosPerdidos, rachaduras = 0 }) {
+  if (rachaduras > 0) return `${nome}Rachado${rachaduras}`;
+  return escolherVersaoSemMembros(nome, membrosPerdidos);
+}
+
 /** Só o Zumbi perde membros. As versões dele estão em ../avancados/zumbi.js. */
-export function escolherVersaoSemMembros(nome, membrosPerdidos = 0) {
+function escolherVersaoSemMembros(nome, membrosPerdidos = 0) {
   return membrosPerdidos > 0 ? `${nome}Sem${membrosPerdidos}` : nome;
 }
 
@@ -105,6 +124,53 @@ const ESCOLHAS = {
     if (inimigo.tempoDoTranco > 0 || !inimigo.estaAndando) return null;
     return { nome: escolherAlturaDoBraco(inimigo, jogador), quadro: contarPassos(inimigo) };
   },
+
+  guardiao(inimigo) {
+    const { acao, dados } = inimigo;
+    if (acao === ACAO.PREPARAR) {
+      // Abaixa-se atrás do escudo na metade do aviso e fica assim até investir.
+      const progresso = calcularProgresso(inimigo, dados.tempoPreparando) * 2;
+      return { nome: 'preparar', quadro: escolherQuadro(progresso, QUADROS.preparoDoGuardiao) };
+    }
+    if (acao === ACAO.INVESTIR) return repetir(inimigo, 'investir');
+    if (acao === ACAO.RECUPERAR) {
+      const progresso = calcularProgresso(inimigo, dados.tempoRecuperando);
+      return { nome: 'recuperar', quadro: escolherQuadro(progresso, QUADROS.cansacoDoGuardiao) };
+    }
+    return null;
+  },
+
+  carrasco(inimigo) {
+    const { acao, dados } = inimigo;
+    if (acao === ACAO.PREPARAR) {
+      const progresso = calcularProgresso(inimigo, dados.tempoPreparando);
+      return { nome: 'preparar', quadro: escolherQuadro(progresso, QUADROS.preparoDoCarrasco) };
+    }
+    if (acao === ACAO.RECUPERAR) {
+      const progresso = calcularProgresso(inimigo, dados.tempoRecuperando);
+      return { nome: 'recuperar', quadro: escolherQuadro(progresso, QUADROS.cuteloPreso) };
+    }
+    return null;
+  },
+
+  vulto(inimigo) {
+    const { acao, dados, tempoDoTranco } = inimigo;
+    if (acao === ACAO.PREPARAR) {
+      const progresso = calcularProgresso(inimigo, dados.tempoPreparando);
+      return { nome: 'preparar', quadro: escolherQuadro(progresso, QUADROS.preparoDoVulto) };
+    }
+    if (acao === ACAO.INVESTIR) return repetir(inimigo, 'investir');
+    if (tempoDoTranco > 0) return null;
+    if (acao === ACAO.RECUPERAR) {
+      const progresso = calcularProgresso(inimigo, dados.tempoRecuperando);
+      return { nome: 'recuperar', quadro: escolherQuadro(progresso, QUADROS.cansacoDoVulto) };
+    }
+    // Não tem pés: o véu ondula com o tempo, e não com a distância andada.
+    return repetir(inimigo, 'andar');
+  },
+
+  /** Só anda. O incensário gira com os passos. */
+  incensario: () => null,
 };
 
 function escolherGolpe({ tempoDoGolpe, anguloDoGolpe }) {
@@ -224,6 +290,45 @@ function posicionarBesta(inimigo, quadros) {
   return { imagem, angulo: baixarParaOChao(angulo, 1 - parte), avanco: 0 };
 }
 
+/**
+ * O escudo do Guardião não gira com a mira, como as armas: fica em pé no chão,
+ * ao lado, à frente ou atrás dele, e mostra a face ou as costas.
+ * Devolve { imagem, x, y, inclinacao, estaAtras }, com x e y a partir dos pés.
+ */
+export function posicionarEscudo(inimigo, { quadros }) {
+  const { acao, angulo, dados, distanciaAndada } = inimigo;
+  const lado = Math.cos(angulo) < 0 ? -1 : 1;
+  const paraBaixo = Math.sin(angulo); // -1 = olha para o alto da tela, 1 = para baixo
+
+  if (acao === ACAO.RECUPERAR) {
+    // Tomba para o lado e deixa o peito à mostra; no fim, volta para a frente.
+    const progresso = calcularProgresso(inimigo, dados.tempoRecuperando);
+    const queda = limitar(progresso / 0.18, 0, 1) ** 2;
+    const volta = limitar((progresso - 0.88) / 0.12, 0, 1);
+    return {
+      imagem: quadros[QUADRO_DO_ESCUDO.MEIO_DE_FRENTE],
+      x: lado * 12,
+      y: 1,
+      inclinacao: lado * misturar(0.2, 1.2, queda * (1 - volta)),
+      estaAtras: false,
+    };
+  }
+
+  const pisada = acao === ACAO.PERSEGUIR ? Math.abs(Math.sin(distanciaAndada * 0.3)) : 0;
+  let inclinacao = 0;
+  if (acao === ACAO.PREPARAR) inclinacao = -0.1;
+  if (acao === ACAO.INVESTIR) inclinacao = 0.2;
+  const quadro = Math.round(((paraBaixo + 1) / 2) * (quadros.length - 1));
+  return {
+    imagem: quadros[quadro],
+    // De frente ele fica um pouco para o lado, para o elmo aparecer.
+    x: Math.cos(angulo) * 9 + lado * Math.abs(paraBaixo) * 4,
+    y: paraBaixo * 4 - pisada,
+    inclinacao: lado * inclinacao,
+    estaAtras: paraBaixo < -0.3,
+  };
+}
+
 /** Gira a arma da mira (parte 0) até a frente dos pés (parte 1), sem trocar de lado. */
 function baixarParaOChao(angulo, parte) {
   const INCLINACAO_NO_CHAO = 1.05;
@@ -238,6 +343,11 @@ function baixarParaOChao(angulo, parte) {
 
 function calcularRecarga({ tempoAteDisparo, dados }) {
   return 1 - tempoAteDisparo / dados.tempoEntreDisparos;
+}
+
+/** Quanto da ação atual já passou, de 0 a 1. */
+function calcularProgresso({ tempoDaAcao }, duracao) {
+  return 1 - tempoDaAcao / duracao;
 }
 
 /** Progresso de 0 a 1 vira o número de um quadro, sem passar do último. */
