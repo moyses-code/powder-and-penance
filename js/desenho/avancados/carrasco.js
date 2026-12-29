@@ -19,6 +19,7 @@ import {
 } from '../escultor.js';
 
 const CHAO = 69;
+const ALTURA_DO_TORNOZELO = 4;
 const ESCURO = '#120b0f';
 const FOGO_DOS_OLHOS = '#ffb04a';
 
@@ -78,38 +79,49 @@ function desenharPernas(escultor, { fase, descer, pePlantado, balanco }) {
     peDaFrente = [25 + outroPasso.x, CHAO + outroPasso.y];
   }
   desenharCorrente(escultor, peDaFrente, balanco);
-  desenharPerna(escultor, [38, 52 + descer], peDeTras, -0.8);
-  desenharPerna(escultor, [26, 52 + descer], peDaFrente, 0);
-  // Grilhão no tornozelo de onde sai a corrente
-  escultor.haste(
-    'ferroVelho',
-    [peDaFrente[0] - 5, peDaFrente[1] - 6],
-    [peDaFrente[0] + 4, peDaFrente[1] - 6],
-    3.4,
-  );
+  desenharPerna(escultor, montarPernaEmPe([38, 52 + descer], peDeTras), -0.8);
+  const perna = montarPernaEmPe([26, 52 + descer], peDaFrente);
+  desenharPerna(escultor, perna, 0);
+  desenharGrilhao(escultor, perna);
 }
 
-function desenharPerna(escultor, quadril, pe, claridade) {
-  const tornozelo = [pe[0], pe[1] - 4];
-  const joelho = calcularDobra(quadril, tornozelo, 8.5);
+/** Uma perna são três pontos e o giro da bota. Em pé, o joelho se ajeita sozinho. */
+function montarPernaEmPe(quadril, pe) {
+  const tornozelo = [pe[0], pe[1] - ALTURA_DO_TORNOZELO];
+  return { quadril, joelho: calcularDobra(quadril, tornozelo, 8.5), tornozelo, giroDaBota: 0 };
+}
+
+function desenharPerna(escultor, { quadril, joelho, tornozelo, giroDaBota }, claridade) {
   escultor.haste('couro', quadril, joelho, 12, claridade - 0.4);
   escultor.haste('couro', joelho, tornozelo, 9.5, claridade);
+  // Tiras amarradas na canela
   for (const parte of [0.3, 0.7]) {
-    const x = misturar(joelho[0], tornozelo[0], parte);
-    const y = misturar(joelho[1], tornozelo[1], parte);
-    escultor.linha('#1b1110', [x - 4, y], [x + 4, y + 1]);
+    const [x, y] = misturarPontos(joelho, tornozelo, parte);
+    escultor.mover({ x, y, angulo: giroDaBota }, () => {
+      escultor.linha('#1b1110', [-4, 0], [4, 1]);
+    });
   }
-  escultor.peca(
-    'couro',
-    [
-      [pe[0] - 6, pe[1] - 5],
-      [pe[0] + 4, pe[1] - 5],
-      [pe[0] + 9, pe[1] - 1],
-      [pe[0] + 9, pe[1]],
-      [pe[0] - 6, pe[1]],
-    ],
-    claridade - 0.2,
-  );
+  // Bota. O (0, 0) é o tornozelo e a ponta do pé fica à direita.
+  escultor.mover({ x: tornozelo[0], y: tornozelo[1], angulo: giroDaBota }, () => {
+    escultor.peca(
+      'couro',
+      [
+        [-6, -1],
+        [4, -1],
+        [9, 3],
+        [9, 4],
+        [-6, 4],
+      ],
+      claridade - 0.2,
+    );
+  });
+}
+
+/** Argola de ferro no tornozelo, de onde sai a corrente. */
+function desenharGrilhao(escultor, { tornozelo, giroDaBota }) {
+  escultor.mover({ x: tornozelo[0], y: tornozelo[1], angulo: giroDaBota }, () => {
+    escultor.haste('ferroVelho', [-5, -2], [4, -2], 3.4);
+  });
 }
 
 /** Arrasta no chão, atrás dele, com o último elo quebrado. */
@@ -374,10 +386,10 @@ function desenharTerraSolta(escultor) {
 
 /**
  * Cai de joelhos e finca o cutelo à frente para se apoiar. O cabo aguenta um
- * instante, quebra, e ele tomba de cara no chão.
+ * instante, quebra, e ele tomba de cara no chão, com as pernas esticadas atrás.
  */
 function desenharMorte(escultor, { ajoelhar, apoiar, quebrar, tombar }) {
-  const descida = 17 * ajoelhar;
+  const descida = 9 * ajoelhar;
   const tombo = cairComQuique(tombar);
   const apoio = [69, misturar(39, 29, apoiar)];
 
@@ -387,8 +399,11 @@ function desenharMorte(escultor, { ajoelhar, apoiar, quebrar, tombar }) {
   escultor.mover(base, () => desenharCabo(escultor, quebrar > 0 ? 5 : -13, 13));
   escultor.enterrar(CHAO);
 
-  escultor.mover({ x: 5 * tombo, y: 5 * tombo, angulo: 1.42 * tombo, pivo: [36, 62] }, () => {
-    desenharPernasDeJoelhos(escultor, ajoelhar);
+  // As pernas não giram com o corpo: os pés ficam no chão e só o quadril vai junto.
+  const giroDoCorpo = { x: 8 * tombo, y: 5 * tombo, angulo: 1.42 * tombo, pivo: [36, 62] };
+  desenharPernasNaMorte(escultor, { ajoelhar, tombo, descida, giroDoCorpo });
+
+  escultor.mover(giroDoCorpo, () => {
     escultor.inclinar({ base: 54, quantidade: 7 * apoiar, descer: descida }, () => {
       desenharBracoSolto(escultor, -1);
       desenharTronco(escultor, 0);
@@ -396,7 +411,7 @@ function desenharMorte(escultor, { ajoelhar, apoiar, quebrar, tombar }) {
     });
     const ombro = [46 + 4 * apoiar, 30 + descida];
     const punho = quebrar > 0 ? [69 - 11 * quebrar, misturar(apoio[1], 62, quebrar)] : apoio;
-    const cotovelo = calcularDobra(ombro, punho, 12);
+    const cotovelo = calcularDobra(ombro, punho, 11);
     escultor.haste('peleHumana', ombro, cotovelo, 10.5, 0.3);
     escultor.haste('peleHumana', cotovelo, punho, 8, 0.3);
     escultor.disco('peleHumana', punho[0], punho[1], 4.4, 0.5);
@@ -407,20 +422,67 @@ function desenharMorte(escultor, { ajoelhar, apoiar, quebrar, tombar }) {
   escultor.enterrar(CHAO + 1);
 }
 
-function desenharPernasDeJoelhos(escultor, parte) {
-  if (parte < 0.35) {
-    desenharPernas(escultor, { ...POSE_PADRAO, descer: 17 * parte });
-    return;
-  }
-  for (const [x, claridade] of [
-    [38, -0.8],
-    [26, 0],
-  ]) {
-    const joelho = [x + 4 * parte, misturar(60, CHAO - 4, parte)];
-    const pe = [misturar(x, x - 14, parte), CHAO - 3];
-    escultor.haste('couro', [x, misturar(52, 60, parte)], joelho, 12, claridade - 0.4);
-    escultor.haste('couro', joelho, pe, 9, claridade);
-  }
+/**
+ * Para onde cada perna vai na morte. O quadril não está aqui porque segue o corpo.
+ * "ajoelhado": joelho no chão, canela para trás e bota apoiada na ponta.
+ * "caido": a perna esticada no chão, atrás do corpo.
+ */
+const PERNAS_NA_MORTE = {
+  deTras: {
+    quadril: [38, 52],
+    pe: [41, CHAO],
+    claridade: -0.8,
+    ajoelhado: { joelho: [54, 63], tornozelo: [6, 61], giroDaBota: 1.4 },
+    caido: { joelho: [24, 64], tornozelo: [1, 61], giroDaBota: 1.5 },
+  },
+  daFrente: {
+    quadril: [26, 52],
+    pe: [23, CHAO],
+    claridade: 0,
+    ajoelhado: { joelho: [27, 64], tornozelo: [-1, 61], giroDaBota: 1.4 },
+    caido: { joelho: [18, 65], tornozelo: [-7, 62], giroDaBota: 1.7 },
+  },
+};
+
+function desenharPernasNaMorte(escultor, { ajoelhar, tombo, descida, giroDoCorpo }) {
+  const montar = ({ quadril, pe, ajoelhado, caido }) => {
+    const alturaDoQuadril = quadril[1] + descida;
+    const emPe = montarPernaEmPe([quadril[0], alturaDoQuadril], pe);
+    const noChao = misturarPernas(ajoelhado, caido, tombo);
+    return {
+      ...misturarPernas(emPe, noChao, ajoelhar),
+      quadril: girarPonto([quadril[0], alturaDoQuadril], giroDoCorpo),
+    };
+  };
+  const { deTras, daFrente } = PERNAS_NA_MORTE;
+  const perna = montar(daFrente);
+  const [x, y] = perna.tornozelo;
+  desenharCorrente(escultor, [x, y + ALTURA_DO_TORNOZELO], 0);
+  desenharPerna(escultor, montar(deTras), deTras.claridade);
+  desenharPerna(escultor, perna, daFrente.claridade);
+  desenharGrilhao(escultor, perna);
+}
+
+function misturarPernas(antes, depois, parte) {
+  return {
+    joelho: misturarPontos(antes.joelho, depois.joelho, parte),
+    tornozelo: misturarPontos(antes.tornozelo, depois.tornozelo, parte),
+    giroDaBota: misturar(antes.giroDaBota, depois.giroDaBota, parte),
+  };
+}
+
+function misturarPontos(inicio, fim, parte) {
+  return [misturar(inicio[0], fim[0], parte), misturar(inicio[1], fim[1], parte)];
+}
+
+/** Onde um ponto vai parar com o mesmo movimento de "escultor.mover". */
+function girarPonto([pontoX, pontoY], { x, y, angulo, pivo }) {
+  const distanciaX = pontoX - pivo[0];
+  const distanciaY = pontoY - pivo[1];
+  return [
+    pivo[0] + distanciaX * Math.cos(angulo) - distanciaY * Math.sin(angulo) + x,
+    pivo[1] + distanciaX * Math.sin(angulo) + distanciaY * Math.cos(angulo) + y,
+  ];
 }
 
 /** Uma parte de um intervalo: 0 antes de "inicio", 1 depois de "fim". */
