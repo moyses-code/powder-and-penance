@@ -416,7 +416,7 @@ kbd {
 
 /* Quem invoca divide o espaço com a criatura; as bordas vazias se sobrepõem. */
 .bestiario canvas + canvas {
-  margin-left: -70px;
+  margin-left: -60px;
 }
 
 /* A mão do Coveiro fica por cima do Zumbi, e não escondida atrás dele. */

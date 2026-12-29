@@ -41,13 +41,13 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/navegacao.js` | Como os inimigos contornam paredes |
 | `js/interface.js` | Painel, HUD, menus e botões |
 | `js/entidades/inimigoBase.js` | O que todo inimigo tem em comum |
-| `js/entidades/inimigos.js` | Penitente, Lanceiro e Besteiro |
+| `js/entidades/inimigos.js` | Penitente, Lanceiro, Besteiro e Zumbi |
 | `js/entidades/inimigosAvancados.js` | Os 6 inimigos da rodada 6 em diante |
 | `js/entidades/habilidades.js` | As 5 habilidades: laço, giro, passo relâmpago, buraco negro e chuva |
 | `js/sistemas/preferencias.js` | Escolhas da tela de configurações |
 | `js/sistemas/cargaDaHabilidade.js` | A barra que enche com os inimigos derrotados |
 | `js/entidades/zonas.js` | Brasas e ondas de choque no chão |
-| `js/entidades/quedas.js` | O tempo da animação de morte |
+| `js/entidades/quedas.js` | O tempo das animações de morte e dos braços que o Zumbi perde |
 | `js/entidades/` (demais) | Jogador, projéteis, essências e partículas |
 | `js/sistemas/` | Rodadas, porta, melhorias e recorde |
 | `js/som/efeitos.js` | A receita de cada som: armas, poderes, inimigos e menus |
@@ -59,11 +59,12 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/desenho/personagens.js` | O desenho das 5 classes do jogador e das armas delas |
 | `js/desenho/sprites.js` | A montagem de todos os personagens em imagens |
 | `js/desenho/comuns/` | O desenho e as poses do Penitente, do Lanceiro e do Besteiro, um arquivo para cada |
-| `js/desenho/comuns/animacoes.js` | Que animação e que quadro mostrar em cada momento |
+| `js/desenho/comuns/animacoes.js` | Que animação e que quadro mostrar em cada momento, também para o Coveiro e o Zumbi |
 | `js/desenho/comuns/armasDosComuns.js` | A lança e a besta |
+| `js/desenho/avancados/` | O desenho e as poses do Coveiro (com a pá) e do Zumbi, um arquivo para cada |
 | `js/desenho/escultor.js` | Monta um personagem peça por peça, com volume, textura e movimento |
 | `js/desenho/materiais.js` | Cores e texturas: osso, trapo, aço, malha, penas |
-| `js/desenho/inimigosAvancados.js` | O desenho dos 6 inimigos avançados e do Zumbi |
+| `js/desenho/inimigosAvancados.js` | O desenho dos outros 5 inimigos avançados |
 | `js/desenho/habilidades.js` | O visual das habilidades |
 | `js/desenho/cenario.js` | Chão, paredes e fachada de cada mapa |
 | `js/desenho/objetos.js` | Pilares, estátuas, túmulos e fogareiros |
@@ -99,6 +100,7 @@ regras e em `desenho/`, o visual.
 - Em `classes.js`, mude `mortesParaCarregar` da Mage para 3 e use o Buraco Negro à vontade.
 - Em `desenho/materiais.js`, mude a `quantidade` de ferrugem do `aco` para 0.5 e veja o Lanceiro.
 - Em `desenho/comuns/penitente.js`, mude os números de `golpear` e veja outro golpe.
+- Em `entidades/inimigos.js`, mude `VIDA_AO_PERDER_BRACO` e veja o Zumbi perder os braços mais cedo ou mais tarde.
 - Em `som/efeitos.js`, mude os números de `classic` e ouça outro tiro.
 - Em `som/temas.js`, troque o `solista` do claustro por `flauta`.
 - Em `sistemas/melhorias.js`, copie um item da lista e invente uma melhoria.

@@ -193,7 +193,7 @@ export const INIMIGOS_AVANCADOS = {
   },
   coveiro: {
     nome: 'Coveiro',
-    dica: 'Bate a pá no chão e zumbis saem da terra, sem parar. É sempre o foco.',
+    dica: 'Bate a pá no chão e ergue zumbis sem parar. Se ele cair, os dele viram pó.',
     rodadaInicial: 11,
     raio: 5,
     vida: 60,

@@ -159,6 +159,7 @@ class Sineiro extends InimigoDistante {
  * Bate a pá no chão e zumbis saem da terra em volta dele. Faz isso sem parar,
  * em qualquer distância do jogador e sem depender de abates.
  * O limite de erguidos existe para a rodada sempre poder terminar.
+ * Quando morre, leva junto os zumbis que ele mesmo ergueu.
  */
 class Coveiro extends InimigoDistante {
   constructor(...argumentos) {
@@ -198,6 +199,11 @@ class Coveiro extends InimigoDistante {
     jogo.tremorDeTela = 0.12;
     jogo.tocarSom('pazada', { x: lamina.x });
     this.mudarAcao(ACAO.RECUPERAR, this.dados.tempoRecuperando);
+  }
+
+  morrer(jogo) {
+    super.morrer(jogo);
+    jogo.rodadas.desfazerErguidos(this, jogo);
   }
 
   /** Dano pequeno, e só se a lâmina cair em cima do jogador. */

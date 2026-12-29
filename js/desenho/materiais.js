@@ -41,6 +41,13 @@ const TEXTURAS = {
   /** Cota de malha: anéis alternados. */
   aneis: (x, y) => ((x + Math.floor(y / 2)) % 2 === 0 ? 0.55 : -0.55),
 
+  /** Pó e terra solta: grãos claros e escuros misturados. */
+  graos(x, y) {
+    const sorteio = sortearPorPixel(x, y);
+    if (sorteio > 0.75) return 0.9;
+    return sorteio < 0.3 ? -0.9 : 0;
+  },
+
   /** Madeira e couro: veios compridos. */
   veios: (x, y) => (sortearPorPixel(Math.floor(x / 4), y) > 0.68 ? -0.7 : 0.1),
 };
@@ -103,6 +110,46 @@ export const MATERIAIS = {
   },
   panoOcre: {
     tons: ['#271d13', '#483820', '#6f592d', '#977e40', '#c2aa64'],
+    textura: TEXTURAS.trama,
+  },
+
+  /* ---------- Coveiro ---------- */
+
+  mantoNegro: {
+    tons: ['#0f0e14', '#1a1921', '#27252f', '#373440', '#4b4757'],
+    textura: TEXTURAS.trama,
+  },
+  mantoNegroClaro: {
+    tons: ['#1c1a23', '#2b2934', '#3b3846', '#4e4a5c', '#676278'],
+    textura: TEXTURAS.trama,
+  },
+  mantoNegroFundo: {
+    tons: ['#08080b', '#0e0d12', '#16151b', '#201e27', '#2d2a36'],
+    textura: TEXTURAS.trama,
+  },
+  po: {
+    tons: ['#3d3733', '#5e554b', '#847967', '#a89c84', '#cbc0a5'],
+    textura: TEXTURAS.graos,
+  },
+
+  /* ---------- Zumbi ---------- */
+
+  pelePodre: {
+    tons: ['#2f3f2f', '#4d6343', '#739055', '#98b56d', '#c3d894'],
+    textura: TEXTURAS.poros,
+    manchas: { tons: ['#2b3a30', '#445641', '#61784e', '#7f9862', '#a3b880'], quantidade: 0.16 },
+  },
+  carne: {
+    tons: ['#2a1013', '#4b1a1e', '#762b2f', '#9c4543', '#c26a5e'],
+    textura: TEXTURAS.poros,
+  },
+  camisaVelha: {
+    tons: ['#2b2831', '#464250', '#676172', '#87808f', '#a8a0a8'],
+    textura: TEXTURAS.trama,
+    manchas: { tons: ['#241912', '#3b2a1c', '#59412c', '#74583c', '#8d7050'], quantidade: 0.12 },
+  },
+  calcaVelha: {
+    tons: ['#1d1a18', '#302c29', '#48433c', '#625b51', '#7d7567'],
     textura: TEXTURAS.trama,
   },
 };

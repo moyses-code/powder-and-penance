@@ -175,11 +175,13 @@ export class Rodadas {
     this.nascimentos = this.nascimentos.filter(({ tempoRestante }) => tempoRestante > 0);
   }
 
-  criarDoNascimento({ tipo, x, y }) {
+  criarDoNascimento({ tipo, x, y, mestre }) {
     // Só os comuns viram veteranos.
     const podeSerVeterano = INIMIGOS[tipo] && this.numero >= VETERANO.rodadaInicial;
     const ehVeterano = podeSerVeterano && Math.random() < VETERANO.chance;
-    return criarInimigo(tipo, x, y, this.numero, ehVeterano);
+    const inimigo = criarInimigo(tipo, x, y, this.numero, ehVeterano);
+    if (mestre) inimigo.mestre = mestre;
+    return inimigo;
   }
 
   /** Quantos zumbis ainda cabem na arena, contando os que estão saindo da terra. */
@@ -212,10 +214,19 @@ export class Rodadas {
       this.nascimentos.push({
         ...lugar,
         tipo: invocado,
+        mestre: coveiro,
         tempoRestante: INVOCADOS[invocado].tempoSaindoDaTerra,
       });
     }
     return quantidade;
+  }
+
+  /** O Coveiro morreu: os zumbis dele viram pó, e os que ainda saíam da terra não saem mais. */
+  desfazerErguidos(coveiro, jogo) {
+    this.nascimentos = this.nascimentos.filter(({ mestre }) => mestre !== coveiro);
+    jogo.inimigos
+      .filter(({ mestre }) => mestre === coveiro)
+      .forEach((zumbi) => zumbi.virarPo(jogo));
   }
 
   /** Sorteia um bloco de chão que não esteja perto demais do jogador. */

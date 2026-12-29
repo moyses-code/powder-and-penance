@@ -12,7 +12,8 @@
  *      inimigo. Sem o registro, o jogo não abre
  *   4. se quiser, arma e brilho dos olhos: ARMAS_DOS_AVANCADOS e
  *      OLHOS_DOS_AVANCADOS, no mesmo arquivo
- *   5. se quiser animações completas, como as destes três: copie um arquivo de
+ *   5. se quiser animações completas, como as destes três e as do Coveiro: em vez
+ *      do passo 3, copie um arquivo de
  *      desenho/comuns/, registre em DESENHOS_ESCULPIDOS e OLHOS, em
  *      desenho/sprites.js, e em ESCOLHAS, em desenho/comuns/animacoes.js
  */
@@ -21,6 +22,10 @@ import { moverComColisao, temCaminhoLivre } from '../mapa.js';
 import { ACAO, FORCA_DO_EMPURRAO, Inimigo } from './inimigoBase.js';
 import { CLASSES_AVANCADAS } from './inimigosAvancados.js';
 import { Projetil } from './projeteis.js';
+import { Queda } from './quedas.js';
+
+/** Parte da vida em que o Zumbi perde o primeiro braço e o segundo. */
+const VIDA_AO_PERDER_BRACO = [0.7, 0.4];
 
 /** Anda até o jogador. Sozinho é fácil; o perigo é ser cercado. */
 class Penitente extends Inimigo {
@@ -29,8 +34,40 @@ class Penitente extends Inimigo {
   }
 }
 
-/** Erguido pelo Coveiro. Persegue igual ao Penitente; mudam os números e o desenho. */
-class Zumbi extends Penitente {}
+/**
+ * Erguido pelo Coveiro. Persegue igual ao Penitente e cai junto com quem o
+ * ergueu (ver Coveiro, em inimigosAvancados.js).
+ */
+class Zumbi extends Penitente {
+  constructor(...argumentos) {
+    super(...argumentos);
+    this.mestre = null; // o Coveiro que o ergueu; quem preenche é Rodadas
+    this.vidaInicial = this.vida;
+    this.membrosPerdidos = 0; // só visual: 1 = sem um braço, 2 = sem os dois
+  }
+
+  receberDano(...argumentos) {
+    super.receberDano(...argumentos);
+    if (this.ativo) this.soltarMembros(argumentos[2]);
+  }
+
+  /** Só aparência: sem os braços ele continua com a mesma força e velocidade. */
+  soltarMembros(jogo) {
+    const parteDaVida = this.vida / this.vidaInicial;
+    const perdas = VIDA_AO_PERDER_BRACO.filter((limite) => parteDaVida <= limite).length;
+    while (this.membrosPerdidos < perdas) {
+      this.membrosPerdidos++;
+      jogo.quedas.push(new Queda(this, `perderBraco${this.membrosPerdidos}`));
+    }
+  }
+
+  /** Vira pó quando o Coveiro que o ergueu morre. Não vale como abate do jogador. */
+  virarPo(jogo) {
+    if (!this.ativo) return;
+    this.ativo = false;
+    jogo.quedas.push(new Queda(this, 'virarPo'));
+  }
+}
 
 /**
  * Para, avisa e investe em linha reta. A direção é travada no aviso, então

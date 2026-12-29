@@ -2,10 +2,12 @@
  * SPRITES: transforma os desenhos em imagens, uma única vez, quando o jogo abre.
  *
  * Existem dois tipos de personagem:
- *  - SIMPLES: as classes do jogador (personagens.js) e os inimigos avançados
- *    (inimigosAvancados.js). Uma função que recebe o "passo" e só anima as pernas.
- *  - ESCULPIDOS: Penitente, Lanceiro e Besteiro (pasta comuns/). Uma função que
- *    recebe uma "pose" e uma lista de animações: andar, atacar, morrer etc.
+ *  - SIMPLES: as classes do jogador (personagens.js) e quase todos os inimigos
+ *    avançados (inimigosAvancados.js). Uma função que recebe o "passo" e só anima
+ *    as pernas.
+ *  - ESCULPIDOS: Penitente, Lanceiro e Besteiro (pasta comuns/), Coveiro e Zumbi
+ *    (pasta avancados/). Uma função que recebe uma "pose" e uma lista de
+ *    animações: andar, atacar, morrer etc.
  *
  * Todos olham para a direita; o jogo espelha. Para usar um desenho seu no
  * futuro, troque a função por uma imagem do mesmo tamanho.
@@ -13,6 +15,13 @@
  * Medidas em pixels de arte: 48 de largura, 54 de altura, pés em y = 51.
  */
 
+import {
+  ANIMACOES_DO_COVEIRO,
+  CORPO_DO_COVEIRO,
+  PA,
+  desenharCoveiro,
+} from './avancados/coveiro.js';
+import { ANIMACOES_DO_ZUMBI, desenharZumbi } from './avancados/zumbi.js';
 import { ARMAS_DOS_COMUNS } from './comuns/armasDosComuns.js';
 import { ANIMACOES_DO_BESTEIRO, desenharBesteiro } from './comuns/besteiro.js';
 import { ANIMACOES_DO_LANCEIRO, desenharLanceiro } from './comuns/lanceiro.js';
@@ -20,7 +29,6 @@ import { ANIMACOES_DO_PENITENTE, desenharPenitente } from './comuns/penitente.js
 import { Escultor } from './escultor.js';
 import {
   ARMAS_DOS_AVANCADOS,
-  CONTORNOS_DOS_AVANCADOS,
   DESENHOS_DOS_AVANCADOS,
   OLHOS_DOS_AVANCADOS,
   TAMANHOS_DOS_AVANCADOS,
@@ -40,13 +48,25 @@ const DESENHOS_ESCULPIDOS = {
   penitente: { desenhar: desenharPenitente, animacoes: ANIMACOES_DO_PENITENTE },
   lanceiro: { desenhar: desenharLanceiro, animacoes: ANIMACOES_DO_LANCEIRO },
   besteiro: { desenhar: desenharBesteiro, animacoes: ANIMACOES_DO_BESTEIRO },
+  coveiro: { desenhar: desenharCoveiro, animacoes: ANIMACOES_DO_COVEIRO, corpo: CORPO_DO_COVEIRO },
+  zumbi: { desenhar: desenharZumbi, animacoes: ANIMACOES_DO_ZUMBI },
 };
 
 /**
  * Os esculpidos usam um canvas maior que o corpo: sobra espaço para a lâmina
- * erguida e para a capa ao vento. A origem é o canto do corpo de 48 x 54.
+ * erguida e para a capa ao vento. "margem" é essa sobra, de cada lado.
  */
-const CANVAS_DOS_ESCULPIDOS = { largura: 80, altura: 72, origem: { x: 16, y: 18 } };
+const CORPO_PADRAO = { largura: LARGURA, altura: ALTURA, margem: 16 };
+const MARGEM_DE_CIMA = 18;
+
+function calcularCanvas({ largura, altura, margem, corDoContorno }) {
+  return {
+    largura: largura + margem * 2,
+    altura: altura + MARGEM_DE_CIMA,
+    origem: { x: margem, y: MARGEM_DE_CIMA }, // o canto do corpo
+    corDoContorno,
+  };
+}
 
 /* ==================== ARMAS ==================== */
 
@@ -55,28 +75,34 @@ export const ARMAS = {
   ...criarArmas(DESENHOS_DAS_ARMAS),
   ...criarArmas(DESENHOS_DOS_MEMBROS),
   ...criarArmas(ARMAS_DOS_AVANCADOS),
-  ...criarArmasEsculpidas(ARMAS_DOS_COMUNS),
+  ...criarArmasEsculpidas({ ...ARMAS_DOS_COMUNS, coveiro: PA }),
 };
 
 function criarArmas(desenhos) {
   return Object.fromEntries(
-    Object.entries(desenhos).map(([nome, { largura, altura, cabo, apoio, poses, desenhar }]) => [
+    Object.entries(desenhos).map(([nome, { largura, altura, cabo, desenhar }]) => [
       nome,
-      { ...criarArma(largura, altura, cabo, desenhar), apoio, poses },
+      criarArma(largura, altura, cabo, desenhar),
     ]),
   );
 }
 
-/** Armas feitas com o Escultor. "quadros" são as variações; "imagem" é a primeira. */
+/**
+ * Armas feitas com o Escultor. "quadros" são as variações; "imagem" é a primeira.
+ * "apoio" (opcional) leva o ponto em que ela gira para longe do centro do corpo,
+ * em unidades da arena. "poses" (opcional) são ângulos usados pela animação e
+ * pelo retrato do manual.
+ */
 function criarArmasEsculpidas(armas) {
   return Object.fromEntries(
-    Object.entries(armas).map(([nome, { largura, altura, cabo, quadros, desenhar }]) => {
+    Object.entries(armas).map(([nome, arma]) => {
+      const { largura, altura, cabo, apoio, poses, quadros, desenhar } = arma;
       const imagens = quadros.map((opcoes) => {
         const escultor = new Escultor({ largura, altura, origem: { x: 0, y: 0 } });
         desenhar(escultor, opcoes);
         return escultor.finalizar();
       });
-      return [nome, { imagem: imagens[0], quadros: imagens, cabo }];
+      return [nome, { imagem: imagens[0], quadros: imagens, cabo, apoio, poses }];
     }),
   );
 }
@@ -99,11 +125,11 @@ function tingir(sprite, cor) {
   return canvas;
 }
 
-function criarQuadros(desenhar, { largura, altura }, corDoContorno) {
+function criarQuadros(desenhar, { largura, altura }) {
   return PASSOS.map((passo) => {
     const canvas = criarCanvas(largura, altura);
     desenhar(canvas.getContext('2d'), passo);
-    return finalizarArte(canvas, corDoContorno);
+    return finalizarArte(canvas);
   });
 }
 
@@ -118,22 +144,26 @@ function criarVersoes(quadros) {
 
 function criarSpriteSimples(nome, desenhar) {
   const tamanho = TAMANHOS_DOS_AVANCADOS[nome] ?? { largura: LARGURA, altura: ALTURA };
-  const quadros = criarQuadros(desenhar, tamanho, CONTORNOS_DOS_AVANCADOS[nome]);
+  const quadros = criarQuadros(desenhar, tamanho);
   return { ...criarVersoes(quadros), alturaDoCorpo: tamanho.altura };
 }
 
-function criarSpriteEsculpido({ desenhar, animacoes }) {
+function criarSpriteEsculpido({ desenhar, animacoes, corpo = CORPO_PADRAO }) {
+  const medidas = calcularCanvas(corpo);
   const prontas = Object.fromEntries(
-    Object.entries(animacoes).map(([nome, poses]) => [nome, criarAnimacao(desenhar, poses)]),
+    Object.entries(animacoes).map(([nome, poses]) => [
+      nome,
+      criarAnimacao(desenhar, poses, medidas),
+    ]),
   );
   // Quem não se importa com animação (menu e manual) usa os quadros de parado.
-  return { ...prontas.parado, animacoes: prontas, alturaDoCorpo: ALTURA };
+  return { ...prontas.parado, animacoes: prontas, alturaDoCorpo: corpo.altura };
 }
 
 /** "olhos" guarda onde eles ficaram em cada quadro, porque a cabeça se mexe. */
-function criarAnimacao(desenhar, poses) {
+function criarAnimacao(desenhar, poses, medidas) {
   const esculturas = poses.map((pose) => {
-    const escultor = new Escultor(CANVAS_DOS_ESCULPIDOS);
+    const escultor = new Escultor(medidas);
     desenhar(escultor, pose);
     return { imagem: escultor.finalizar(), olhos: escultor.marcas.olhos ?? null };
   });
@@ -168,6 +198,7 @@ export const OLHOS = {
   penitente: SPRITES.penitente.olhos[0],
   lanceiro: SPRITES.lanceiro.olhos[0],
   besteiro: SPRITES.besteiro.olhos[0],
+  zumbi: SPRITES.zumbi.olhos[0],
 };
 
 /** Personagem com a arma na mão, em um nicho de pedra, para as cartas de classe. */
@@ -222,40 +253,44 @@ function desenharNicho(contexto, largura, altura) {
 }
 
 /** Tira o espaço vazio que os esculpidos têm em volta, para não encolherem no manual. */
-function recortarCorpo(sprite) {
-  const { origem } = CANVAS_DOS_ESCULPIDOS;
-  const FOLGA = 5; // o facão, a capa e o bico passam um pouco dos lados do corpo
-  const canvas = criarCanvas(LARGURA + FOLGA * 2, ALTURA);
-  canvas.getContext('2d').drawImage(sprite, FOLGA - origem.x, -origem.y);
+function recortarCorpo(sprite, { largura, altura, margem }, folga) {
+  const canvas = criarCanvas(folga.atras + largura + folga.frente, altura);
+  canvas.getContext('2d').drawImage(sprite, folga.atras - margem, -MARGEM_DE_CIMA);
   return canvas;
 }
+
+/** Quanto cada um passa dos lados do corpo: o facão, a capa, o braço, a pá. */
+const FOLGAS_NO_RETRATO = {
+  coveiro: { atras: 10, frente: 6 },
+  zumbi: { atras: -8, frente: 5 }, // divide o espaço com o Coveiro, então fica sem sobra
+};
+const FOLGA_PADRAO = { atras: 5, frente: 5 };
 
 /**
  * Desenho do inimigo para o manual. Só o Coveiro aparece com a arma, porque a
  * pá e o braço que a segura fazem parte do visual dele.
  */
 export function criarRetratoDoInimigo(tipo) {
-  if (DESENHOS_ESCULPIDOS[tipo]) return recortarCorpo(SPRITES[tipo].normal[0]);
+  const esculpido = DESENHOS_ESCULPIDOS[tipo];
+  if (!esculpido) return SPRITES[tipo].normal[0];
 
-  const sprite = SPRITES[tipo].normal[0];
-  const mostraArma = tipo === 'coveiro';
-  // A lâmina passa das costas e a ponta do cabo passa da mão.
-  const espaco = mostraArma ? { atras: 10, frente: 6 } : { atras: 0, frente: 0 };
-  const canvas = criarCanvas(espaco.atras + sprite.width + espaco.frente, sprite.height);
+  const { corpo = CORPO_PADRAO } = esculpido;
+  const folga = FOLGAS_NO_RETRATO[tipo] ?? FOLGA_PADRAO;
+  const canvas = recortarCorpo(SPRITES[tipo].normal[0], corpo, folga);
+  if (tipo === 'coveiro') apoiarPaNoOmbro(canvas, corpo, folga);
+  return canvas;
+}
+
+function apoiarPaNoOmbro(canvas, corpo, folga) {
+  // Mesma posição usada no jogo: 10 unidades acima da base do sprite.
+  const { imagem, cabo, apoio, poses } = ARMAS.coveiro;
   const contexto = canvas.getContext('2d');
   contexto.imageSmoothingEnabled = false;
-  contexto.translate(espaco.atras, 0);
-  contexto.drawImage(sprite, 0, 0);
-  if (!mostraArma) return canvas;
-
-  // Mesma posição usada no jogo: 10 unidades acima da base do sprite.
-  const { imagem, cabo, apoio, poses } = ARMAS[tipo];
   contexto.translate(
-    sprite.width / 2 + apoio.x * DENSIDADE,
-    sprite.height + (apoio.y - 10) * DENSIDADE,
+    folga.atras + corpo.largura / 2 + apoio.x * DENSIDADE,
+    corpo.altura + (apoio.y - 10) * DENSIDADE,
   );
   contexto.rotate(poses.noOmbro);
   contexto.scale(1, -1); // apontando para trás, como em desenharArma
   contexto.drawImage(imagem, -cabo.x, -cabo.y);
-  return canvas;
 }

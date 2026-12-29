@@ -15,20 +15,27 @@ import { MATERIAIS, sortearPorPixel } from './materiais.js';
 import { criarCanvas } from './pincel.js';
 
 const COR_DO_CONTORNO = [13, 12, 16];
+const COR_DO_PO = [168, 156, 132];
 const TOM_DO_MEIO = 2; // cada material tem 5 tons, de 0 a 4
 const TOM_MAIS_CLARO = 4;
 
 export class Escultor {
-  /** "origem" é onde fica o ponto (0, 0) do desenho dentro do canvas. */
-  constructor({ largura, altura, origem }) {
+  /**
+   * "origem" é onde fica o ponto (0, 0) do desenho dentro do canvas. A cor do
+   * contorno só precisa mudar em quem é escuro demais e sumiria no cenário.
+   */
+  constructor({ largura, altura, origem, corDoContorno = COR_DO_CONTORNO }) {
     this.largura = largura;
     this.altura = altura;
     this.origem = origem;
+    this.corDoContorno = corDoContorno;
     this.canvas = criarCanvas(largura, altura);
     this.contexto = this.canvas.getContext('2d');
     this.imagem = this.contexto.createImageData(largura, altura);
     this.movimentos = []; // aplicados a cada ponto, do último para o primeiro
     this.marcas = {}; // pontos que o jogo precisa achar depois, como os olhos
+    this.graos = []; // pó no ar (ver "esfarelar"); fica sem contorno
+    this.vaos = new Set(); // buracos abertos pelo pó, que também ficam sem contorno
   }
 
   /* ---------- Movimento ---------- */
@@ -101,7 +108,7 @@ export class Escultor {
     const material = MATERIAIS[nomeDoMaterial];
     const contorno = pontos.map((ponto) => this.posicionar(ponto));
     const area = calcularArea(contorno);
-    const dentro = (x, y) => estaDentro(contorno, x + 0.5, y + 0.5);
+    const dentro = criarMascara(contorno, area);
 
     for (let y = area.topo; y <= area.base; y++) {
       for (let x = area.esquerda; x <= area.direita; x++) {
@@ -197,12 +204,56 @@ export class Escultor {
 
   pintarPixel(x, y, cor) {
     if (x < 0 || y < 0 || x >= this.largura || y >= this.altura) return;
-    this.imagem.data.set([...separarCanais(cor), 255], (y * this.largura + x) * 4);
+    const [vermelho, verde, azul] = separarCanais(cor);
+    const { data } = this.imagem;
+    const posicao = (y * this.largura + x) * 4;
+    data[posicao] = vermelho;
+    data[posicao + 1] = verde;
+    data[posicao + 2] = azul;
+    data[posicao + 3] = 255;
+  }
+
+  /**
+   * Transforma em pó o que já foi desenhado, de cima para baixo. "parte" vai de
+   * 0 (inteiro) a 1 (não sobrou nada). Cada pixel que se solta ainda voa um
+   * pouco, levado para trás, antes de sumir.
+   */
+  esfarelar(parte, { topo, chao }) {
+    const TEMPO_NO_AR = 0.3;
+    const QUANTOS_VOAM = 0.45;
+    const { largura, altura, imagem } = this;
+
+    for (let y = 0; y < altura; y++) {
+      for (let x = 0; x < largura; x++) {
+        const posicao = (y * largura + x) * 4;
+        if (imagem.data[posicao + 3] === 0) continue;
+
+        // Quem está no alto se solta antes; o sorteio deixa a borda irregular.
+        const alturaNoCorpo = (y - this.origem.y - topo) / (chao - topo);
+        const sorteioDoTorrao = sortearPorPixel(Math.floor(x / 2), Math.floor(y / 2));
+        const espera = 0.5 * Math.max(0, alturaNoCorpo) + 0.5 * sorteioDoTorrao;
+        const tempoSolto = parte - espera * (1 - TEMPO_NO_AR);
+        if (tempoSolto <= 0) continue;
+
+        const canais = [...imagem.data.slice(posicao, posicao + 3)];
+        imagem.data[posicao + 3] = 0;
+        this.vaos.add(y * largura + x);
+        const sorteio = sortearPorPixel(x + 53, y + 97);
+        if (sorteio > QUANTOS_VOAM || tempoSolto > TEMPO_NO_AR) continue;
+        const voo = tempoSolto / TEMPO_NO_AR;
+        this.graos.push({
+          x: Math.round(x - voo * (4 + sorteio * 26)),
+          y: Math.round(y - voo * 7 + voo ** 2 * 5),
+          // Perde a cor enquanto voa, até ficar cinza de pó.
+          canais: canais.map((canal, indice) => misturar(canal, COR_DO_PO[indice], voo)),
+        });
+      }
+    }
   }
 
   /* ---------- Final ---------- */
 
-  /** Fecha o desenho com um contorno escuro de 1 pixel e devolve o canvas. */
+  /** Fecha o desenho com um contorno de 1 pixel e devolve o canvas. */
   finalizar() {
     const { largura, altura, imagem } = this;
     const original = imagem.data.slice();
@@ -211,11 +262,15 @@ export class Escultor {
 
     for (let y = 0; y < altura; y++) {
       for (let x = 0; x < largura; x++) {
-        if (temCor(x, y)) continue;
+        if (temCor(x, y) || this.vaos.has(y * largura + x)) continue;
         const encostaNoDesenho =
           temCor(x - 1, y) || temCor(x + 1, y) || temCor(x, y - 1) || temCor(x, y + 1);
-        if (encostaNoDesenho) imagem.data.set([...COR_DO_CONTORNO, 255], (y * largura + x) * 4);
+        if (encostaNoDesenho) imagem.data.set([...this.corDoContorno, 255], (y * largura + x) * 4);
       }
+    }
+    for (const { x, y, canais } of this.graos) {
+      if (x < 0 || y < 0 || x >= largura || y >= altura) continue;
+      imagem.data.set([...canais, 255], (y * largura + x) * 4);
     }
     this.contexto.putImageData(imagem, 0, 0);
     return this.canvas;
@@ -317,6 +372,26 @@ function estaDentro(contorno, x, y) {
   return dentro;
 }
 
+/**
+ * Responde se um pixel faz parte da peça. A conta é feita uma vez para cada um e
+ * guardada, porque a luz pergunta também pelos quatro vizinhos.
+ */
+function criarMascara(contorno, { esquerda, direita, topo, base }) {
+  const largura = direita - esquerda + 1;
+  const pixels = new Uint8Array(largura * (base - topo + 1));
+  for (let y = topo; y <= base; y++) {
+    for (let x = esquerda; x <= direita; x++) {
+      if (estaDentro(contorno, x + 0.5, y + 0.5)) {
+        pixels[(y - topo) * largura + (x - esquerda)] = 1;
+      }
+    }
+  }
+  return (x, y) => {
+    if (x < esquerda || x > direita || y < topo || y > base) return false;
+    return pixels[(y - topo) * largura + (x - esquerda)] === 1;
+  };
+}
+
 /** Blocos de 2x2 pixels, para a ferrugem virar mancha e não chuvisco. */
 function escolherTons({ tons, manchas }, x, y) {
   if (!manchas) return tons;
@@ -328,7 +403,14 @@ function limitarTom(tom) {
   return Math.max(0, Math.min(TOM_MAIS_CLARO, Math.round(tom)));
 }
 
+/** Cores já convertidas. São poucas e se repetem em milhares de pixels. */
+const CANAIS_POR_COR = new Map();
+
 /** "#rrggbb" vira [vermelho, verde, azul]. */
 function separarCanais(cor) {
-  return [1, 3, 5].map((inicio) => parseInt(cor.slice(inicio, inicio + 2), 16));
+  if (!CANAIS_POR_COR.has(cor)) {
+    const canais = [1, 3, 5].map((inicio) => parseInt(cor.slice(inicio, inicio + 2), 16));
+    CANAIS_POR_COR.set(cor, canais);
+  }
+  return CANAIS_POR_COR.get(cor);
 }

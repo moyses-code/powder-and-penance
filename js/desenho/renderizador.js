@@ -31,7 +31,12 @@ import {
   desenharNevoa,
 } from './atmosfera.js';
 import { criarCenario } from './cenario.js';
-import { escolherAnimacao, posicionarArma } from './comuns/animacoes.js';
+import {
+  escolherAnimacao,
+  escolherAnimacaoDaQueda,
+  escolherVersaoSemMembros,
+  posicionarArma,
+} from './comuns/animacoes.js';
 import {
   desenharAlcanceDoSalto,
   desenharAlvoDaChuva,
@@ -404,7 +409,11 @@ export class Renderizador {
   desenharInimigo(inimigo, jogador) {
     const versoes = SPRITES[inimigo.tipo];
     if (inimigo.estaDerrubado()) {
-      this.desenharCaido(escolherVersao(versoes, inimigo)[0], inimigo);
+      const { animacoes } = versoes;
+      const deitado = animacoes
+        ? animacoes[escolherVersaoSemMembros('parado', inimigo.membrosPerdidos)]
+        : versoes;
+      this.desenharCaido(escolherVersao(deitado, inimigo)[0], inimigo);
       return;
     }
 
@@ -429,7 +438,7 @@ export class Renderizador {
     this.contexto.globalAlpha = 1;
   }
 
-  /** Penitente, Lanceiro e Besteiro: uma animação para cada ação (comuns/animacoes.js). */
+  /** Comuns, Coveiro e Zumbi: uma animação para cada ação (comuns/animacoes.js). */
   desenharInimigoAnimado(inimigo, jogador, animacoes) {
     const { nome, quadro, angulo: anguloDoCorpo } = escolherAnimacao(inimigo, jogador);
     const quadros = escolherVersao(animacoes[nome], inimigo);
@@ -437,7 +446,7 @@ export class Renderizador {
     this.desenharQuadro(quadros[quadro % quadros.length], inimigo, anguloDoCorpo);
 
     const arma = ARMAS[inimigo.tipo];
-    if (!arma) return; // o facão do Penitente faz parte do corpo
+    if (!arma) return; // o facão do Penitente e os braços do Zumbi fazem parte do corpo
     const { imagem, angulo, avanco } = posicionarArma(inimigo, arma);
     const posicao = {
       x: inimigo.x + Math.cos(angulo) * avanco,
@@ -449,9 +458,10 @@ export class Renderizador {
 
   /** Só quem tem animação de morte deixa algo no chão; os outros viram partículas. */
   desenharQueda(queda) {
-    const morrer = SPRITES[queda.tipo].animacoes?.morrer;
-    if (!morrer) return;
-    const quadros = queda.ehVeterano ? morrer.veterano : morrer.normal;
+    const { animacoes } = SPRITES[queda.tipo];
+    if (!animacoes) return;
+    const animacao = animacoes[escolherAnimacaoDaQueda(queda)];
+    const quadros = queda.ehVeterano ? animacao.veterano : animacao.normal;
     const quadro = Math.min(quadros.length - 1, Math.floor(queda.progresso * quadros.length));
     this.contexto.globalAlpha = queda.obterOpacidade();
     this.desenharQuadro(quadros[quadro], queda, queda.angulo);
@@ -475,7 +485,7 @@ export class Renderizador {
     desenharTontura(contexto, inimigo, this.tempo);
   }
 
-  /** Quase todas apontam para o alvo; escudo, cutelo, pá e incensário têm pose própria. */
+  /** Quase todas apontam para o alvo; escudo, cutelo e incensário têm pose própria. */
   calcularAnguloDaArmaDoInimigo(inimigo) {
     const { tipo, acao, angulo } = inimigo;
     const lado = Math.cos(angulo) < 0 ? -1 : 1;
@@ -487,34 +497,8 @@ export class Renderizador {
       return paraBaixo - lado * 0.9; // no ombro
     }
     if (tipo === 'guardiao' && acao === ACAO.RECUPERAR) return angulo + lado * 1.5; // caído
-    if (tipo === 'coveiro') return paraBaixo + lado * this.calcularAnguloDaPa(inimigo);
     if (tipo === 'incensario') return paraBaixo + Math.sin(this.tempo * 5) * 0.7; // balança
     return angulo;
-  }
-
-  /**
-   * A pá descansa no ombro, passa por cima da cabeça e bate no chão no instante
-   * em que os zumbis começam a sair. Depois volta para o ombro.
-   */
-  calcularAnguloDaPa({ acao, tempoDaAcao, dados }) {
-    const { noOmbro, noChao } = ARMAS.coveiro.poses;
-    const DURACAO_DA_DESCIDA = 0.24;
-    const DURACAO_DA_VOLTA = 0.26;
-    const IMPULSO = 0.22; // recuo antes do golpe, em radianos
-
-    if (acao === ACAO.PREPARAR) {
-      const tempoDeImpulso = dados.tempoPreparando - DURACAO_DA_DESCIDA;
-      const puxada = Math.min(1, (dados.tempoPreparando - tempoDaAcao) / tempoDeImpulso);
-      const inicio = noOmbro - IMPULSO * puxada;
-      const descida = Math.max(0, 1 - tempoDaAcao / DURACAO_DA_DESCIDA);
-      // Ao cubo: começa devagar e chega ao chão com força.
-      return inicio + (noChao - inicio) * descida ** 3;
-    }
-    if (acao === ACAO.RECUPERAR) {
-      const volta = Math.max(0, 1 - tempoDaAcao / DURACAO_DA_VOLTA);
-      return noChao + (noOmbro - noChao) * volta;
-    }
-    return noOmbro;
   }
 
   /** Duas setas douradas sobre quem ouviu o sino. */
@@ -737,7 +721,7 @@ export class Renderizador {
   }
 
   /**
-   * Zumbi saindo do buraco: a terra se abre, os braços e a cabeça aparecem e o
+   * Zumbi saindo do buraco: a terra se abre, a mão e a cabeça aparecem e o
    * corpo sobe. O recorte (clip) esconde o que ainda está abaixo do chão.
    */
   desenharSaidaDaTerra({ x, y, tipo, tempoRestante }) {
@@ -754,15 +738,19 @@ export class Renderizador {
     contexto.fill();
 
     // Corpo, tremendo enquanto faz força
-    const imagem = SPRITES[tipo].normal[0];
+    const quadros = SPRITES[tipo].animacoes.sairDaTerra.normal;
+    const quadro = Math.floor(limitar(subida * 1.6 - 0.6, 0, 0.99) * quadros.length);
+    const imagem = quadros[quadro];
     const largura = imagem.width / DENSIDADE;
     const altura = imagem.height / DENSIDADE;
+    const alturaDoCorpo = SPRITES[tipo].alturaDoCorpo / DENSIDADE;
     const tremor = Math.sin(this.tempo * 40 + x) * 0.6 * (1 - subida);
     contexto.save();
     contexto.beginPath();
     contexto.rect(x - largura, chao + 1 - altura * 2, largura * 2, altura * 2);
     contexto.clip();
-    const topo = chao + 1 - altura * subida;
+    // A imagem tem uma sobra em cima da cabeça; quem sobe é o corpo.
+    const topo = chao + 1 - alturaDoCorpo * subida - (altura - alturaDoCorpo);
     contexto.drawImage(imagem, x - largura / 2 + tremor, topo, largura, altura);
     contexto.restore();
 

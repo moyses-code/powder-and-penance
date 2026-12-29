@@ -1,9 +1,10 @@
 /**
- * ANIMAÇÕES DOS INIMIGOS COMUNS: qual quadro mostrar em cada momento.
+ * ANIMAÇÕES DOS INIMIGOS: qual quadro mostrar em cada momento. Vale para os três
+ * comuns, o Coveiro e o Zumbi.
  *
  * O inimigo guarda o que está fazendo (entidades/inimigoBase.js) e aqui isso
  * vira o nome de uma animação e o número de um quadro. As poses de cada
- * animação ficam nos arquivos de cada inimigo, nesta mesma pasta.
+ * animação ficam nos arquivos de cada inimigo, nesta pasta e em ../avancados/.
  *
  * Nada aqui muda regra do jogo: dano, velocidade e tempos continuam iguais.
  */
@@ -33,18 +34,25 @@ export function escolherAnimacao(inimigo, jogador) {
   const escolherAcao = ESCOLHAS[inimigo.tipo];
   const escolha =
     escolherAcao(inimigo, jogador) ?? escolherTranco(inimigo) ?? escolherPassoOuDescanso(inimigo);
-  return { angulo: inimigo.angulo, ...escolha };
+  const nome = escolherVersaoSemMembros(escolha.nome, inimigo.membrosPerdidos);
+  return { angulo: inimigo.angulo, ...escolha, nome };
+}
+
+/** Só o Zumbi perde membros. As versões dele estão em ../avancados/zumbi.js. */
+export function escolherVersaoSemMembros(nome, membrosPerdidos = 0) {
+  return membrosPerdidos > 0 ? `${nome}Sem${membrosPerdidos}` : nome;
+}
+
+/** Nome da animação do que caiu no chão. O braço solto é igual em todas as versões. */
+export function escolherAnimacaoDaQueda({ animacao, membrosPerdidos }) {
+  if (animacao.startsWith('perderBraco')) return animacao;
+  return escolherVersaoSemMembros(animacao, membrosPerdidos);
 }
 
 /** Cada função devolve null quando o inimigo não está fazendo nada especial. */
 const ESCOLHAS = {
   penitente(inimigo, jogador) {
-    if (inimigo.tempoDoGolpe > 0) {
-      const progresso = 1 - inimigo.tempoDoGolpe / DURACAO_DO_GOLPE;
-      // Encostado no jogador ele muda de lado a todo instante; o golpe não pode mudar no meio.
-      const angulo = inimigo.anguloDoGolpe;
-      return { nome: 'golpear', quadro: escolherQuadro(progresso, QUADROS.golpear), angulo };
-    }
+    if (inimigo.tempoDoGolpe > 0) return escolherGolpe(inimigo);
     if (inimigo.tempoDoTranco > 0) return null;
 
     // Quanto mais perto do jogador, mais alto o facão.
@@ -88,7 +96,31 @@ const ESCOLHAS = {
     if (!estaPuxando || inimigo.estaAndando || inimigo.tempoDoTranco > 0) return null;
     return { nome: 'recarregar', quadro: Math.floor(recarga * 30) % 4 };
   },
+
+  /** Quem mostra o que ele está fazendo é a pá (ver posicionarPa). */
+  coveiro: () => null,
+
+  zumbi(inimigo, jogador) {
+    if (inimigo.tempoDoGolpe > 0) return escolherGolpe(inimigo);
+    if (inimigo.tempoDoTranco > 0 || !inimigo.estaAndando) return null;
+    return { nome: escolherAlturaDoBraco(inimigo, jogador), quadro: contarPassos(inimigo) };
+  },
 };
+
+function escolherGolpe({ tempoDoGolpe, anguloDoGolpe }) {
+  const progresso = 1 - tempoDoGolpe / DURACAO_DO_GOLPE;
+  // Encostado no jogador ele muda de lado a todo instante; o golpe não pode mudar no meio.
+  const angulo = anguloDoGolpe;
+  return { nome: 'golpear', quadro: escolherQuadro(progresso, QUADROS.golpear), angulo };
+}
+
+/** O Zumbi estica o braço para cima, para a frente ou para baixo, onde o jogador está. */
+function escolherAlturaDoBraco(inimigo, jogador) {
+  const INCLINACAO = 0.5; // em radianos: a partir daqui o braço sobe ou desce
+  const altura = Math.atan2(jogador.y - inimigo.y, Math.abs(jogador.x - inimigo.x));
+  if (altura < -INCLINACAO) return 'andarParaCima';
+  return altura > INCLINACAO ? 'andarParaBaixo' : 'andar';
+}
 
 function escolherTranco({ tempoDoTranco, trancoParaTras }) {
   if (tempoDoTranco === 0) return null;
@@ -110,8 +142,9 @@ function escolherPassoOuDescanso(inimigo) {
  * Onde a arma está em relação à mão: { imagem, angulo, avanco }. O avanço é
  * para a frente, na direção em que a arma aponta; negativo é puxada para trás.
  */
-export function posicionarArma(inimigo, { imagem, quadros }) {
+export function posicionarArma(inimigo, { imagem, quadros, poses }) {
   if (inimigo.tipo === 'lanceiro') return { imagem, ...posicionarLanca(inimigo) };
+  if (inimigo.tipo === 'coveiro') return { imagem, ...posicionarPa(inimigo, poses) };
   return posicionarBesta(inimigo, quadros);
 }
 
@@ -128,6 +161,37 @@ function posicionarLanca({ acao, angulo, tempoDaAcao, dados }) {
   }
   if (acao === ACAO.ATORDOADO) return { angulo: baixarParaOChao(angulo, 0.6), avanco: 0 };
   return { angulo, avanco: 0 };
+}
+
+/** A pá sempre fica de um lado ou do outro, sem apontar para o jogador. */
+function posicionarPa(inimigo, poses) {
+  const olhaParaDireita = Math.cos(inimigo.angulo) >= 0;
+  const angulo = calcularAnguloDaPa(inimigo, poses);
+  return { angulo: olhaParaDireita ? angulo : Math.PI - angulo, avanco: 0 };
+}
+
+/**
+ * A pá descansa no ombro, passa por cima da cabeça e bate no chão no instante
+ * em que os zumbis começam a sair. Depois volta para o ombro.
+ */
+function calcularAnguloDaPa({ acao, tempoDaAcao, dados }, { noOmbro, noChao }) {
+  const DURACAO_DA_DESCIDA = 0.24;
+  const DURACAO_DA_VOLTA = 0.26;
+  const IMPULSO = 0.22; // recuo antes do golpe, em radianos
+
+  if (acao === ACAO.PREPARAR) {
+    const tempoDeImpulso = dados.tempoPreparando - DURACAO_DA_DESCIDA;
+    const puxada = Math.min(1, (dados.tempoPreparando - tempoDaAcao) / tempoDeImpulso);
+    const inicio = noOmbro - IMPULSO * puxada;
+    const descida = Math.max(0, 1 - tempoDaAcao / DURACAO_DA_DESCIDA);
+    // Ao cubo: começa devagar e chega ao chão com força.
+    return misturar(inicio, noChao, descida ** 3);
+  }
+  if (acao === ACAO.RECUPERAR) {
+    const volta = Math.max(0, 1 - tempoDaAcao / DURACAO_DA_VOLTA);
+    return misturar(noChao, noOmbro, volta);
+  }
+  return noOmbro;
 }
 
 /** Coice, abaixa, puxa a corda, encaixa a seta e levanta. */

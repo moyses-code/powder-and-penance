@@ -1,6 +1,6 @@
 /**
- * DESENHO DOS INIMIGOS AVANÇADOS (rodada 6 em diante) e do Zumbi, erguido pelo
- * Coveiro.
+ * DESENHO DOS INIMIGOS AVANÇADOS (rodada 6 em diante). O Coveiro e o Zumbi que
+ * ele ergue têm animações completas e ficam na pasta avancados/.
  *
  * Mesmas regras de sprites.js: formas empilhadas do fundo para a frente, todos
  * olhando para a direita. O tamanho padrão é 48 x 54, com os pés em y = 51;
@@ -12,19 +12,12 @@ import { circulo, formar, pintar } from './pincel.js';
 export const TAMANHOS_DOS_AVANCADOS = {
   carrasco: { largura: 64, altura: 72 },
   guardiao: { largura: 52, altura: 60 },
-  coveiro: { largura: 52, altura: 60 },
 };
 
-/** Vermelho, verde e azul. Quem não está aqui usa o contorno escuro padrão. */
-export const CONTORNOS_DOS_AVANCADOS = {
-  coveiro: [138, 133, 162], // o manto preto sumiria no cenário escuro
-};
-
-/** Onde fica o brilho dos olhos, a partir do canto do sprite. O Coveiro não tem. */
+/** Onde fica o brilho dos olhos, a partir do canto do sprite. */
 export const OLHOS_DOS_AVANCADOS = {
   guardiao: { x: 32, y: 15 },
   sineiro: { x: 38, y: 24 },
-  zumbi: { x: 33, y: 12 },
   carrasco: { x: 40, y: 18 },
   vulto: { x: 30, y: 14 },
   incensario: { x: 29, y: 17 },
@@ -235,273 +228,6 @@ function desenharSineiro(contexto, passo) {
     [40, 34],
     [31, 36],
   ]);
-}
-
-/** Como a Morte: manto preto em farrapos e um capuz onde só há escuridão. */
-function desenharCoveiro(contexto, passo) {
-  const manto = '#25232d';
-  const mantoClaro = '#3a3745';
-  const mantoEscuro = '#15141a';
-  const vazio = '#030304';
-
-  // Camada de trás, comprida e rasgada, arrastando no chão
-  formar(contexto, mantoEscuro, [
-    [14, 25],
-    [27, 15],
-    [37, 25],
-    [40, 42],
-    [43, 56 + passo],
-    [38, 51],
-    [34, 57],
-    [30, 51],
-    [25, 57 - passo],
-    [20, 51],
-    [14, 57],
-    [12, 50],
-    [5, 54 - passo],
-    [9, 38],
-  ]);
-
-  // Camada da frente, em tiras de tamanhos diferentes
-  formar(contexto, manto, [
-    [15, 25],
-    [27, 17],
-    [36, 25],
-    [38, 40],
-    [37, 50 + passo],
-    [33, 44],
-    [30, 53],
-    [26, 45],
-    [22, 52 - passo],
-    [18, 44],
-    [12, 49],
-    [12, 36],
-  ]);
-
-  // Dobras do pano
-  for (const [x, topo, altura] of [
-    [17, 33, 10],
-    [22, 30, 15],
-    [28, 34, 11],
-    [33, 38, 8],
-  ]) {
-    pintar(contexto, mantoClaro, x, topo, 1.5, altura + passo);
-  }
-  formar(contexto, mantoEscuro, [
-    [24, 35],
-    [27, 33],
-    [26, 43],
-  ]);
-
-  // Capa curta e rasgada sobre os ombros
-  formar(contexto, mantoClaro, [
-    [12, 28],
-    [18, 19],
-    [34, 19],
-    [39, 27],
-    [35, 32],
-    [31, 28],
-    [26, 34],
-    [21, 28],
-    [15, 34],
-  ]);
-  formar(contexto, manto, [
-    [14, 28],
-    [20, 21],
-    [33, 22],
-    [35, 27],
-    [30, 25],
-    [25, 30],
-    [21, 25],
-    [16, 30],
-  ]);
-
-  // Capuz grande, com a ponta caída para trás
-  formar(contexto, manto, [
-    [12, 11],
-    [20, 4],
-    [30, 1],
-    [38, 6],
-    [42, 14],
-    [40, 23],
-    [34, 28],
-    [23, 27],
-    [17, 20],
-    [16, 13],
-  ]);
-  formar(contexto, mantoClaro, [
-    [19, 7],
-    [29, 2],
-    [36, 5],
-    [30, 6],
-    [24, 11],
-    [22, 20],
-    [18, 15],
-  ]);
-
-  // Abertura do capuz: nem rosto, nem olhos
-  formar(contexto, vazio, [
-    [29, 8],
-    [36, 8],
-    [40, 14],
-    [38, 22],
-    [33, 25],
-    [27, 21],
-    [26, 13],
-  ]);
-
-  // Braço de osso, da manga até o cabo da pá (a mão é desenhada junto com a pá)
-  formar(contexto, '#b9b094', [
-    [32, 30],
-    [45, 31],
-    [45, 35],
-    [32, 35],
-  ]);
-  pintar(contexto, '#7d755f', 34, 32, 10, 1); // vão entre os dois ossos
-
-  // Manga larga e rasgada
-  formar(contexto, mantoEscuro, [
-    [27, 28],
-    [37, 31],
-    [38, 38],
-    [36, 47],
-    [33, 41],
-    [30, 44],
-    [26, 37],
-  ]);
-  formar(contexto, mantoClaro, [
-    [25, 27],
-    [32, 27],
-    [38, 31],
-    [37, 37],
-    [32, 38],
-    [26, 34],
-  ]);
-}
-
-/** Morto recém-saído da terra: pele podre, roupa em farrapos, braços estendidos. */
-function desenharZumbi(contexto, passo) {
-  const pele = '#7d9263';
-  const peleClara = '#a5b880';
-  const peleEscura = '#4c5e42';
-  const camisa = '#5b5560';
-  const carne = '#8a3a3c';
-  const terra = '#5f452f';
-
-  // Pernas: uma calça rasgada, com o osso da canela à mostra
-  formar(contexto, '#37342f', [
-    [17, 36],
-    [24, 36],
-    [23 + passo * 3, 46],
-    [15 + passo * 3, 46],
-  ]);
-  pintar(contexto, pele, 16 + passo * 3, 45, 5, 6);
-  formar(contexto, '#45413a', [
-    [24, 36],
-    [31, 36],
-    [32 - passo * 3, 43],
-    [26 - passo * 3, 44],
-  ]);
-  pintar(contexto, '#d6cda8', 28 - passo * 3, 43, 2, 6);
-  pintar(contexto, pele, 27 - passo * 3, 48, 7, 3);
-
-  // Braço de trás
-  formar(contexto, peleEscura, [
-    [20, 22],
-    [25, 20],
-    [38, 24],
-    [38, 27],
-    [24, 27],
-  ]);
-  pintar(contexto, peleEscura, 38, 23, 4, 2);
-  pintar(contexto, peleEscura, 38, 26, 3, 2);
-
-  // Tronco torto, com a camisa aberta
-  formar(contexto, pele, [
-    [14, 22],
-    [27, 19],
-    [32, 25],
-    [31, 38],
-    [17, 38],
-  ]);
-  formar(contexto, camisa, [
-    [13, 22],
-    [22, 19],
-    [22, 29],
-    [24, 36],
-    [21, 41 + passo],
-    [18, 37],
-    [14, 41 - passo],
-    [13, 31],
-  ]);
-  formar(contexto, camisa, [
-    [28, 34],
-    [32, 32],
-    [32, 40],
-    [29, 37],
-  ]);
-
-  // Ferida na barriga e costelas
-  formar(contexto, carne, [
-    [23, 27],
-    [30, 26],
-    [30, 35],
-    [25, 35],
-  ]);
-  for (const y of [27, 30, 33]) pintar(contexto, '#d6cda8', 24, y, 6, 1);
-
-  // Cabeça caída para o lado, com o crânio exposto e a boca aberta
-  formar(contexto, pele, [
-    [21, 8],
-    [27, 3],
-    [35, 5],
-    [38, 12],
-    [35, 17],
-    [35, 22],
-    [27, 22],
-    [22, 17],
-  ]);
-  formar(contexto, peleClara, [
-    [29, 5],
-    [35, 6],
-    [36, 11],
-    [31, 11],
-  ]);
-  formar(contexto, '#d6cda8', [
-    [22, 8],
-    [27, 3],
-    [30, 5],
-    [26, 10],
-  ]);
-  pintar(contexto, '#2f3a2a', 20, 8, 3, 8); // resto de cabelo
-  pintar(contexto, '#141a12', 28, 10, 4, 4);
-  pintar(contexto, '#141a12', 34, 10, 3, 4);
-  pintar(contexto, '#dfffc0', 29, 11, 2, 2);
-  pintar(contexto, '#dfffc0', 35, 11, 1, 2);
-  pintar(contexto, '#2a1214', 29, 16, 6, 5);
-  for (const x of [30, 33]) pintar(contexto, '#e6dfc0', x, 16, 1, 2);
-
-  // Braço da frente, com dedos abertos
-  formar(contexto, camisa, [
-    [17, 23],
-    [24, 22],
-    [28, 27],
-    [25, 31],
-    [18, 30],
-  ]);
-  formar(contexto, peleClara, [
-    [24, 25],
-    [39, 29],
-    [39, 32],
-    [25, 31],
-  ]);
-  for (const y of [27, 30, 33]) pintar(contexto, peleClara, 39, y, 5, 1.5);
-  pintar(contexto, carne, 30, 28, 4, 2);
-
-  // Terra ainda grudada
-  pintar(contexto, terra, 15, 25, 3, 2);
-  pintar(contexto, terra, 18, 34, 4, 2);
-  pintar(contexto, terra, 25, 6, 3, 2);
 }
 
 /** Gigante de capuz vermelho, peito nu e avental de couro. */
@@ -774,18 +500,12 @@ function desenharIncensario(contexto, passo) {
 export const DESENHOS_DOS_AVANCADOS = {
   guardiao: desenharGuardiao,
   sineiro: desenharSineiro,
-  coveiro: desenharCoveiro,
-  zumbi: desenharZumbi,
   carrasco: desenharCarrasco,
   vulto: desenharVulto,
   incensario: desenharIncensario,
 };
 
-/**
- * Desenhadas apontando para a direita; "cabo" é o ponto em que giram. "apoio"
- * (opcional) leva esse ponto para longe do centro do corpo, em pixels da arena.
- * "poses" (opcional) são ângulos usados pela animação e pelo retrato do manual.
- */
+/** Desenhadas apontando para a direita; "cabo" é o ponto em que giram. */
 export const ARMAS_DOS_AVANCADOS = {
   // Escudo visto quase de lado, à frente do corpo
   guardiao: {
@@ -816,51 +536,6 @@ export const ARMAS_DOS_AVANCADOS = {
       ]);
       pintar(contexto, '#7a4a34', 27, 12, 3, 5);
       pintar(contexto, '#c39a50', 28, 19, 5, 8);
-    },
-  },
-  coveiro: {
-    largura: 68,
-    altura: 22,
-    cabo: { x: 11, y: 11 }, // a mão segura perto da ponta do cabo
-    apoio: { x: 10, y: -3.5 }, // onde a mão fica, à frente do corpo
-    // Ângulos com o Coveiro olhando para a direita: 0 = para a frente
-    poses: {
-      noOmbro: -2.7, // atravessada no ombro, com a lâmina para trás e para cima
-      noChao: 0.5,
-    },
-    desenhar(contexto) {
-      // Cabo comprido, com pegador em "T"
-      pintar(contexto, '#7a5a3a', 3, 9, 46, 4);
-      pintar(contexto, '#5e432b', 1, 5, 4, 12);
-      // Lâmina larga, gasta e suja de terra
-      pintar(contexto, '#4d555c', 46, 8, 6, 6);
-      formar(contexto, '#7f8a90', [
-        [50, 3],
-        [60, 2],
-        [66, 11],
-        [60, 20],
-        [50, 19],
-      ]);
-      formar(contexto, '#b9c3c6', [
-        [52, 5],
-        [59, 4],
-        [62, 10],
-        [53, 10],
-      ]);
-      formar(contexto, '#5f452f', [
-        [59, 8],
-        [66, 11],
-        [60, 20],
-        [55, 17],
-      ]);
-      // Mão de osso fechada no cabo: fica aqui para girar junto com a pá
-      formar(contexto, '#a39a80', [
-        [7, 7],
-        [16, 7],
-        [16, 15],
-        [7, 15],
-      ]);
-      for (const x of [7, 10, 13]) pintar(contexto, '#ded5b8', x, 7, 2, 8);
     },
   },
   carrasco: {
