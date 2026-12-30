@@ -34,7 +34,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/principal.js` | Laço principal |
 | `js/jogo.js` | Estado da partida e ordem dos acontecimentos |
 | `js/entrada.js` | Teclado e mouse |
-| `js/camera.js` | O zoom do Passo Relâmpago e que parte da arena aparece |
+| `js/camera.js` | O zoom do Passo Relâmpago e da cena dos condenados, e que parte da arena aparece |
 | `js/teclas.js` | Teclas ocupadas e nomes das teclas |
 | `js/mapas.js` | Desenho e cores de cada arena |
 | `js/mapa.js` | Colisão e linha de visão |
