@@ -1,6 +1,6 @@
 # Powder & Penance
 
-Jogo 2D de sobrevivência em waves, em pixel art e com tema medieval sombrio. Você escolhe uma classe, enfrente tudo que aparecer e tente chegar o mais longe possível.
+Jogo 2D de sobrevivência em waves, em pixel art e com tema medieval sombrio. Você escolhe uma classe, enfrenta tudo que aparecer e tenta chegar o mais longe possível.
 
 **[▶ Jogar no navegador](https://moyses-code.github.io/powder-and-penance/)** (teclado e mouse, por enquanto)
 
@@ -16,7 +16,7 @@ Estou aprendendo programação e queria aprender fazendo um jogo, me divertindo 
 
 - Eu trago a ideia geral, construída e estruturada de acordo com as minhas ideias e definições, ele critica e faz perguntas com base no que passo, e então conversamos até não restar dúvida.
 - Eu decido o que entra e o que não entra, quando algo acontece ou não.
-- Ele escreve o código de maneira estruturada e documentada. Desta forma eu mesmo consigo mediar e entender o jogo internamente.
+- Ele escreve o código de maneira estruturada e documentada. Desta forma eu mesmo consigo acompanhar e entender o jogo internamente.
 - Eu testo o jogo, noto o que somente os jogadores conseguiriam, balanceamento entre classes, diversão e imersão.
 
 Eu não escrevi este código sozinho. Estou aprendendo no decorrer do projeto, e este repositório mostra essa evolução, versão por versão.
@@ -52,7 +52,7 @@ São 3 inimigos comuns: o Penitente, que cerca em grupo, o Lanceiro, que investe
 - **Vulto** (16+): atravessa paredes e só toma dano quando vai atacar.
 - **Incensário** (16+): deixa um rastro de fogo por onde anda.
 
-A cada 5 waves, uma porta se abre e leva para outro mapa. Se morrer o jogo reinicia. Só o recorde fica salvo.
+A cada 5 waves, uma porta se abre e leva para outro mapa. Se morrer, o jogo reinicia. Só o recorde fica salvo.
 
 ## Controles
 
@@ -73,7 +73,7 @@ A cada 5 waves, uma porta se abre e leva para outro mapa. Se morrer o jogo reini
 | [v0.3](https://github.com/moyses-code/powder-and-penance/releases/tag/v0.3) | Inimigos redesenhados e animados, alerta de vida baixa, classes mais equilibradas |
 | Em teste | Trilhas da Classic e limite das melhorias |
 
-**Ideias futuras:** trilhas da Mage, versão para celular e refazer o jogo em uma engine especifica, com novas classes, personagens, inimigos e a incrementação de bosses novos.
+**Ideias futuras:** trilhas da Mage, versão para celular e refazer o jogo em uma engine específica, com novas classes, personagens, inimigos e a inclusão de bosses novos.
 
 ## Como foi feito
 
