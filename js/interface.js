@@ -11,6 +11,7 @@ import {
   limiteFoiLiberado,
   listarBloqueadas,
   obterNivelMaximo,
+  temTetoDefinitivo,
 } from './sistemas/melhorias.js';
 import { explicarTeclaOcupada, nomearTecla } from './teclas.js';
 
@@ -292,6 +293,8 @@ export class Interface {
     });
 
     buscar('opcoes-melhoria').replaceChildren(...cartas);
+    // Com tudo no máximo, algumas classes têm só duas opções: assim ficam no centro.
+    buscar('opcoes-melhoria').classList.toggle('duas-opcoes', cartas.length === 2);
     this.montarBloqueadas(jogador);
     buscar('aviso-sem-limite').hidden = !semLimite;
   }
@@ -308,7 +311,9 @@ export class Interface {
 
       const aviso = criarElemento(
         'span',
-        `Só poderá subir de novo quando todas as outras melhorias também estiverem no máximo. ${quantasFaltam}.`,
+        temTetoDefinitivo(melhoria, jogador)
+          ? 'Chegou ao teto e não sobe mais nesta partida.'
+          : `Só poderá subir de novo quando todas as outras melhorias também estiverem no máximo. ${quantasFaltam}.`,
       );
       aviso.className = 'aviso-do-maximo';
       aviso.id = `aviso-${melhoria.id}`;

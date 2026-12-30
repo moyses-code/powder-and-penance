@@ -17,17 +17,17 @@ const { PROJETIL, GOLPE } = TIPO_DE_ATAQUE;
 const NIVEL_DAS_TARDIAS = 10;
 
 /**
+ * O nível máximo é um teto definitivo, principalmente para as que sobem por %: sem
+ * teto, a porcentagem cresceria até quebrar o jogo.
+ *
  * Campos opcionais:
  *  - exclusivaDe: limita a melhoria a um tipo de ataque
  *  - retiradaDe: classes que não podem pegá-la, pelo "id" (ver classes.js)
- *  - maximoPorClasse: nível máximo diferente em alguma classe. Vale sempre, mesmo
- *    depois que o limite acaba
+ *  - maximoPorClasse: nível máximo diferente em alguma classe. É sempre definitivo
  *  - apareceNoNivel: nível do jogador em que ela entra no sorteio. No começo, opções
  *    demais tirariam a vez das que dão força, e todas as classes ficariam mais fracas
- *  - nuncaPassaDoMaximo: também não sobe depois que o limite acaba. É para as que
- *    protegem: sem isto, o jogador deixaria de levar dano
- *  - aindaTemEfeito: devolve false quando subir mais não mudaria nada. Só importa
- *    depois que o limite acaba, para não oferecer uma escolha inútil.
+ *  - voltaASubir: não tem teto definitivo. Passa do máximo depois que todas chegam
+ *    lá. Nunca usar nas que sobem por %
  */
 const MELHORIAS = [
   {
@@ -53,6 +53,7 @@ const MELHORIAS = [
     nome: 'Disparo múltiplo',
     descricao: '+1 projétil por ataque, em leque',
     nivelMaximo: 3,
+    voltaASubir: true,
     exclusivaDe: PROJETIL,
     maximoPorClasse: { mage: 1 }, // cada magia a mais também explode
     aplicar: (jogador) => {
@@ -64,6 +65,7 @@ const MELHORIAS = [
     nome: 'Ponta de prata',
     descricao: 'O projétil atravessa +1 inimigo',
     nivelMaximo: 3,
+    voltaASubir: true,
     exclusivaDe: PROJETIL,
     retiradaDe: ['classic', 'mage'], // é a marca da Archer; na Mage, explodiria em cada um
     aplicar: (jogador) => {
@@ -75,6 +77,7 @@ const MELHORIAS = [
     nome: 'Eco maldito',
     descricao: 'O projétil quica +1 vez nas paredes',
     nivelMaximo: 3,
+    voltaASubir: true,
     exclusivaDe: PROJETIL,
     retiradaDe: ['archer'],
     aplicar: (jogador) => {
@@ -97,7 +100,6 @@ const MELHORIAS = [
     descricao: 'O golpe cobre um arco 25% maior',
     nivelMaximo: 3,
     exclusivaDe: GOLPE,
-    aindaTemEfeito: (jogador) => jogador.aberturaDoGolpe < Math.PI * 2,
     aplicar: (jogador) => {
       // Uma volta completa (2 x PI) é o maior arco possível.
       jogador.aberturaDoGolpe = Math.min(Math.PI * 2, jogador.aberturaDoGolpe * 1.25);
@@ -128,6 +130,7 @@ const MELHORIAS = [
     nome: 'Coração de ferro',
     descricao: '+20 de vida máxima e cura 40',
     nivelMaximo: 5,
+    voltaASubir: true,
     aplicar: (jogador) => {
       jogador.vidaMaxima += 20;
       jogador.curar(40);
@@ -148,7 +151,6 @@ const MELHORIAS = [
     nome: 'Malha benzida',
     descricao: 'Recebe 8% menos dano',
     nivelMaximo: 3,
-    nuncaPassaDoMaximo: true,
     aplicar: (jogador) => {
       jogador.reducaoDeDano += 0.08;
     },
@@ -159,7 +161,6 @@ const MELHORIAS = [
     nome: 'Prece breve',
     descricao: 'O poder carrega 15% mais rápido',
     nivelMaximo: 3,
-    nuncaPassaDoMaximo: true,
     aplicar: (jogador) => {
       jogador.carga.bonusDeCarga += 0.15;
     },
@@ -180,7 +181,6 @@ const MELHORIAS = [
     nome: 'Última vela',
     descricao: 'Uma vez por partida, volta da morte com 30% da vida',
     nivelMaximo: 1,
-    nuncaPassaDoMaximo: true,
     aplicar: (jogador) => {
       jogador.temUltimaVela = true;
     },
@@ -215,19 +215,27 @@ export function obterNivelMaximo(melhoria, { classe }) {
   return melhoria.maximoPorClasse?.[classe.id] ?? melhoria.nivelMaximo;
 }
 
+/** Quem tem teto definitivo para no nível máximo até o fim da partida. */
+export function temTetoDefinitivo({ voltaASubir, maximoPorClasse }, { classe }) {
+  return !voltaASubir || maximoPorClasse?.[classe.id] !== undefined;
+}
+
 function estaNoMaximo(melhoria, jogador) {
   return jogador.obterNivelDaMelhoria(melhoria.id) >= obterNivelMaximo(melhoria, jogador);
 }
 
-/** Verdadeiro quando todas chegaram ao máximo. A partir daí, voltam a subir. */
+/** Verdadeiro quando todas chegaram ao máximo. A partir daí, as sem teto voltam a subir. */
 export function limiteFoiLiberado(jogador) {
   return listarDoJogador(jogador).every((melhoria) => estaNoMaximo(melhoria, jogador));
 }
 
-/** As que estão no máximo, esperando as outras. */
+/** As que estão no máximo e não podem subir agora. */
 export function listarBloqueadas(jogador) {
-  if (limiteFoiLiberado(jogador)) return [];
-  return listarDoJogador(jogador).filter((melhoria) => estaNoMaximo(melhoria, jogador));
+  const limiteAcabou = limiteFoiLiberado(jogador);
+  return listarDoJogador(jogador).filter((melhoria) => {
+    const podeVoltarASubir = limiteAcabou && !temTetoDefinitivo(melhoria, jogador);
+    return estaNoMaximo(melhoria, jogador) && !podeVoltarASubir;
+  });
 }
 
 /** Quantas ainda precisam chegar ao máximo para o limite acabar. */
@@ -244,13 +252,7 @@ function listarDisponiveis(jogador) {
         !estaNoMaximo(melhoria, jogador) && jogador.nivel >= (melhoria.apareceNoNivel ?? 1),
     );
   }
-  return listarDoJogador(jogador).filter((melhoria) => podePassarDoMaximo(melhoria, jogador));
-}
-
-/** Só importa depois que o limite acaba. */
-function podePassarDoMaximo({ nuncaPassaDoMaximo, maximoPorClasse, aindaTemEfeito }, jogador) {
-  if (nuncaPassaDoMaximo || maximoPorClasse?.[jogador.classe.id]) return false;
-  return !aindaTemEfeito || aindaTemEfeito(jogador);
+  return listarDoJogador(jogador).filter((melhoria) => !temTetoDefinitivo(melhoria, jogador));
 }
 
 /** Sorteia opções diferentes entre as que ainda podem evoluir. */
