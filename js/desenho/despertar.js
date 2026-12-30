@@ -41,8 +41,9 @@ function criarOlhos() {
  */
 function escolherLugarVazio(olhos, sortear) {
   const TENTATIVAS = 20;
-  const DISTANCIA_DO_JOGADOR = 36; // para ninguém cobrir o personagem
-  const centro = { x: LARGURA_ARENA / 2, y: ALTURA_ARENA / 2 };
+  const DISTANCIA_DO_JOGADOR = 54; // o vazio que deixa o personagem sozinho no meio
+  const MEIO_DO_CORPO = 8; // a posição do jogador fica nos pés; o vazio, em volta do corpo
+  const centro = { x: LARGURA_ARENA / 2, y: ALTURA_ARENA / 2 - MEIO_DO_CORPO };
   let melhor = null;
   let maiorFolga = -Infinity;
 
