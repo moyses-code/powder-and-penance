@@ -193,9 +193,9 @@ const CLASSES_POR_TIPO = {
   ...CLASSES_AVANCADAS,
 };
 
-export function criarInimigo(tipo, x, y, rodada, ehVeterano, rodadasDesdeODespertar) {
+export function criarInimigo(tipo, x, y, rodada, ehVeterano, reforco) {
   const Classe = CLASSES_POR_TIPO[tipo];
-  return new Classe(tipo, x, y, rodada, ehVeterano, rodadasDesdeODespertar);
+  return new Classe(tipo, x, y, rodada, ehVeterano, reforco);
 }
 
 /** Afasta inimigos sobrepostos, para o grupo não virar um inimigo só. */

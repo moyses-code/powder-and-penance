@@ -1,9 +1,10 @@
 /**
  * DESPERTAR: a cena que avisa que os inimigos ficaram mais fortes.
  *
- * Acontece uma vez por partida, na passagem para a rodada seguinte àquela em que
- * todas as melhorias da classe chegaram ao máximo. O jogo inteiro para durante a
- * cena, então ninguém se fere. O reforço dos inimigos está em inimigoBase.js.
+ * Acontece uma vez por partida, na passagem para a rodada 26, ou antes, se todas
+ * as melhorias da classe já estiverem no máximo. O jogo inteiro para durante a
+ * cena, então ninguém se fere. Quando ela acontece e quanto os inimigos ganham:
+ * reforcarInimigos(), em rodadas.js, com os números de DESPERTAR.
  *
  * Aqui fica só o tempo da cena. Quem a mostra:
  *  - a arena escura e os olhos: desenho/despertar.js

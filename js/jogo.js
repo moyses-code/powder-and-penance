@@ -232,6 +232,8 @@ export class Jogo {
   }
 
   verificarFimOuNovoNivel() {
+    if (this.estado === ESTADO.DESPERTAR) return; // um nível novo espera a cena acabar
+
     if (this.jogador.vida <= 0) {
       this.estado = ESTADO.FIM;
       this.tocarSom('derrota');

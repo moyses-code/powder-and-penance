@@ -8,6 +8,7 @@
  */
 
 import {
+  DESPERTAR,
   INIMIGOS,
   INIMIGOS_AVANCADOS,
   INVOCADOS,
@@ -32,7 +33,8 @@ export class Rodadas {
   constructor() {
     this.numero = 0;
     this.vencidas = 0;
-    this.rodadasDesdeODespertar = 0; // 0 = ainda há melhorias fora do máximo
+    this.reforco = { vida: 0, dano: 0 }; // o que os inimigos ganham a mais (ver DESPERTAR)
+    this.osCondenadosDespertaram = false;
     this.anuncio = '';
     this.detalheDoAnuncio = ''; // linha menor, abaixo do anúncio
   }
@@ -55,15 +57,21 @@ export class Rodadas {
     this.aguardando = comuns + this.avancados.length;
     this.nascimentos = []; // marcas no chão que avisam onde alguém vai nascer
     this.tempoAteProximoGrupo = 0;
-    this.verificarDespertar(jogo);
+    this.reforcarInimigos(jogo);
   }
 
-  /** Com tudo no máximo, os inimigos ganham um reforço que cresce a cada rodada. */
-  verificarDespertar(jogo) {
-    if (!limiteFoiLiberado(jogo.jogador)) return;
+  /** Soma o reforço desta rodada. Na primeira vez, a cena avisa o jogador. */
+  reforcarInimigos(jogo) {
+    const tudoNoMaximo = limiteFoiLiberado(jogo.jogador);
+    if (!tudoNoMaximo && this.numero <= DESPERTAR.ultimaRodadaSemReforco) return;
 
-    this.rodadasDesdeODespertar += 1;
-    if (this.rodadasDesdeODespertar === 1) jogo.comecarDespertar();
+    const { vida, dano } = tudoNoMaximo ? DESPERTAR.reforcoForte : DESPERTAR.reforcoLeve;
+    this.reforco.vida += vida;
+    this.reforco.dano += dano;
+
+    if (this.osCondenadosDespertaram) return;
+    this.osCondenadosDespertaram = true;
+    jogo.comecarDespertar();
   }
 
   /**
@@ -190,7 +198,7 @@ export class Rodadas {
     // Só os comuns viram veteranos.
     const podeSerVeterano = INIMIGOS[tipo] && this.numero >= VETERANO.rodadaInicial;
     const ehVeterano = podeSerVeterano && Math.random() < VETERANO.chance;
-    const inimigo = criarInimigo(tipo, x, y, this.numero, ehVeterano, this.rodadasDesdeODespertar);
+    const inimigo = criarInimigo(tipo, x, y, this.numero, ehVeterano, this.reforco);
     if (mestre) inimigo.mestre = mestre;
     return inimigo;
   }

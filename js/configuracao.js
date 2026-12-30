@@ -302,13 +302,15 @@ export const VETERANO = {
 };
 
 /**
- * Quando todas as melhorias da classe chegam ao máximo, os condenados despertam:
- * a cada rodada seguinte, os inimigos ganham um valor fixo além do crescimento
- * normal. Os dois são partes do valor original do inimigo (2 = +200%).
+ * Os condenados despertam: a cada rodada, os inimigos ganham um reforço que se
+ * soma ao crescimento normal. É leve depois da rodada da cena e forte quando
+ * todas as melhorias da classe chegam ao máximo.
+ * "vida" e "dano" são partes do valor original do inimigo (2 = +200%).
  */
 export const DESPERTAR = {
-  vidaPorRodada: 2,
-  danoPorRodada: 0.2,
+  ultimaRodadaSemReforco: 25, // a cena acontece na passagem para a seguinte
+  reforcoLeve: { vida: 0.5, dano: 0.05 },
+  reforcoForte: { vida: 2, dano: 0.2 },
   duracaoDaCena: 4, // em segundos; ver sistemas/despertar.js
 };
 

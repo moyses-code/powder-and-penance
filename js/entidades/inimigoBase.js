@@ -7,7 +7,6 @@
  */
 
 import {
-  DESPERTAR,
   FERVOR,
   INIMIGOS,
   INIMIGOS_AVANCADOS,
@@ -23,6 +22,7 @@ export const FORCA_DO_EMPURRAO = 55;
 const DURACAO_DO_PISCAR = 0.08;
 export const DURACAO_DO_TRANCO = 0.18; // quanto o corpo leva para se firmar depois de um golpe
 export const DURACAO_DO_GOLPE = 0.4;
+const SEM_REFORCO = { vida: 0, dano: 0 };
 const TODOS_OS_INIMIGOS = { ...INIMIGOS, ...INIMIGOS_AVANCADOS, ...INVOCADOS };
 
 /** O que um inimigo pode estar fazendo. Penitentes só perseguem. */
@@ -35,15 +35,15 @@ export const ACAO = {
 };
 
 export class Inimigo {
-  constructor(tipo, x, y, rodada, ehVeterano, rodadasDesdeODespertar = 0) {
+  constructor(tipo, x, y, rodada, ehVeterano, reforco = SEM_REFORCO) {
     const dados = TODOS_OS_INIMIGOS[tipo];
     const rodadasDeAperto = Math.max(0, rodada - RODADAS.rodadaDoAperto);
     const forcaDeVida =
       (1 + RODADAS.aumentoDeVida * (rodada - 1)) * RODADAS.apertoDeVida ** rodadasDeAperto +
-      DESPERTAR.vidaPorRodada * rodadasDesdeODespertar;
+      reforco.vida;
     const forcaDeDano =
       (1 + RODADAS.aumentoDeDano * (rodada - 1)) * RODADAS.apertoDeDano ** rodadasDeAperto +
-      DESPERTAR.danoPorRodada * rodadasDesdeODespertar;
+      reforco.dano;
 
     this.tipo = tipo;
     this.dados = dados;
