@@ -137,7 +137,7 @@ export const CLASSES = [
       raio: 62,
       duracao: 3,
       ritmoDosInimigos: 0.45, // agem a 45% da velocidade
-      velocidadeDoPuxao: 12,
+      velocidadeDoPuxao: 26, // vence o passo dos inimigos comuns, que lentos andam de 13 a 16
       distanciaSemPuxao: 14, // tão perto do centro, não puxa mais
     },
   },
