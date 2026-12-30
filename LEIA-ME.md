@@ -50,6 +50,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/entidades/quedas.js` | O tempo das animações de morte e dos braços que o Zumbi perde |
 | `js/entidades/` (demais) | Jogador, projéteis, essências e partículas |
 | `js/sistemas/melhorias.js` | As melhorias, o sorteio e o limite |
+| `js/sistemas/despertar.js` | O tempo da cena "Os condenados despertam" |
 | `js/sistemas/` (demais) | Rodadas, porta e recorde |
 | `js/som/efeitos.js` | A receita de cada som: armas, poderes, inimigos e menus |
 | `js/som/sonoplastia.js` | Decide o que soa e evita repetição e excesso |
@@ -66,6 +67,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/desenho/escultor.js` | Monta um personagem peça por peça, com volume, textura e movimento |
 | `js/desenho/materiais.js` | Cores e texturas: osso, trapo, aço, malha, penas, lã, bronze, pedra, véu |
 | `js/desenho/habilidades.js` | O visual das habilidades |
+| `js/desenho/despertar.js` | A arena escura e os olhos da cena "Os condenados despertam" |
 | `js/desenho/cenario.js` | Chão, paredes e fachada de cada mapa |
 | `js/desenho/objetos.js` | Pilares, estátuas, túmulos e fogareiros |
 | `js/desenho/atmosfera.js` | Escuridão, luzes, névoa e bordas vermelhas de vida baixa |
@@ -74,6 +76,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `index.html` e `css/estilo.css` | Os textos e a aparência das telas |
 
 Existem dois `habilidades.js`: em `entidades/` ficam as regras e em `desenho/`, o visual.
+O mesmo vale para `despertar.js`: em `sistemas/` fica o tempo da cena e em `desenho/`, o visual.
 
 O Carneiro do Sino se chama `sineiro` no código, porque substituiu o antigo Sineiro.
 

@@ -18,6 +18,7 @@ import {
 import { criarInimigo } from '../entidades/inimigos.js';
 import { MAPAS } from '../mapas.js';
 import { centroDoBloco, listarBlocosLivres } from '../mapa.js';
+import { limiteFoiLiberado } from './melhorias.js';
 
 const FASE = {
   ANUNCIO: 'anuncio',
@@ -31,6 +32,7 @@ export class Rodadas {
   constructor() {
     this.numero = 0;
     this.vencidas = 0;
+    this.rodadasDesdeODespertar = 0; // 0 = ainda há melhorias fora do máximo
     this.anuncio = '';
     this.detalheDoAnuncio = ''; // linha menor, abaixo do anúncio
   }
@@ -53,6 +55,15 @@ export class Rodadas {
     this.aguardando = comuns + this.avancados.length;
     this.nascimentos = []; // marcas no chão que avisam onde alguém vai nascer
     this.tempoAteProximoGrupo = 0;
+    this.verificarDespertar(jogo);
+  }
+
+  /** Com tudo no máximo, os inimigos ganham um reforço que cresce a cada rodada. */
+  verificarDespertar(jogo) {
+    if (!limiteFoiLiberado(jogo.jogador)) return;
+
+    this.rodadasDesdeODespertar += 1;
+    if (this.rodadasDesdeODespertar === 1) jogo.comecarDespertar();
   }
 
   /**
@@ -179,7 +190,7 @@ export class Rodadas {
     // Só os comuns viram veteranos.
     const podeSerVeterano = INIMIGOS[tipo] && this.numero >= VETERANO.rodadaInicial;
     const ehVeterano = podeSerVeterano && Math.random() < VETERANO.chance;
-    const inimigo = criarInimigo(tipo, x, y, this.numero, ehVeterano);
+    const inimigo = criarInimigo(tipo, x, y, this.numero, ehVeterano, this.rodadasDesdeODespertar);
     if (mestre) inimigo.mestre = mestre;
     return inimigo;
   }

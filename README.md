@@ -69,7 +69,7 @@ A cada 5 waves, uma porta se abre e leva para outro mapa. Se morrer, o jogo rein
 | [v0.1](https://github.com/moyses-code/powder-and-penance/releases/tag/v0.1) | Primeiro protótipo: 1 personagem, 3 inimigos, 3 mapas |
 | [v0.2](https://github.com/moyses-code/powder-and-penance/releases/tag/v0.2) | 5 classes com poderes, 6 inimigos avançados, porta entre os mapas, som e música |
 | [v0.3](https://github.com/moyses-code/powder-and-penance/releases/tag/v0.3) | Inimigos redesenhados e animados, alerta de vida baixa, classes mais equilibradas |
-| Em teste | Limite das melhorias, melhorias novas e melhorias por classe |
+| Em teste | Limite das melhorias, melhorias novas, melhorias por classe e inimigos que despertam no fim da partida |
 
 **Ideias futuras:** versão para celular e refazer o jogo em uma engine específica, com novas classes, personagens, inimigos e a inclusão de bosses novos.
 

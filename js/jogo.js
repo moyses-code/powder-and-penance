@@ -16,6 +16,7 @@ import { CampoDeNavegacao } from './navegacao.js';
 import { sortearMelhorias } from './sistemas/melhorias.js';
 import { lerPreferencias, salvarPreferencias } from './sistemas/preferencias.js';
 import { lerRecorde, salvarRecorde } from './sistemas/recorde.js';
+import { Despertar } from './sistemas/despertar.js';
 import { Rodadas } from './sistemas/rodadas.js';
 
 /** Situações possíveis do jogo. Só em JOGANDO o tempo da partida corre. */
@@ -26,6 +27,7 @@ export const ESTADO = {
   CONFIGURACOES: 'configuracoes',
   ENCERRADO: 'encerrado',
   JOGANDO: 'jogando',
+  DESPERTAR: 'despertar', // cena que para o jogo; ver sistemas/despertar.js
   MELHORIA: 'melhoria',
   PAUSADO: 'pausado',
   FIM: 'fim',
@@ -71,6 +73,7 @@ export class Jogo {
     this.opcoesDeMelhoria = [];
     this.tremorDeTela = 0;
     this.escurecimento = 0; // 1 = tela preta, 0 = normal
+    this.despertar = null; // a cena, enquanto ela acontece
     this.bateuRecorde = false;
 
     this.mapa = null;
@@ -161,8 +164,24 @@ export class Jogo {
     }
   }
 
+  /** Chamado por Rodadas, uma vez por partida. */
+  comecarDespertar() {
+    this.despertar = new Despertar();
+    this.estado = ESTADO.DESPERTAR;
+    this.tocarSom('despertar');
+  }
+
+  /** Durante a cena, só ela avança: jogador e inimigos ficam parados. */
+  atualizarDespertar(dt) {
+    this.despertar.atualizar(dt, this);
+    if (!this.despertar.terminou()) return;
+    this.despertar = null;
+    this.estado = ESTADO.JOGANDO;
+  }
+
   /** Avança a partida em "dt" segundos (dt = delta time, o tempo do passo). */
   atualizar(dt) {
+    if (this.estado === ESTADO.DESPERTAR) this.atualizarDespertar(dt);
     if (this.estado !== ESTADO.JOGANDO) return;
 
     this.entrada.atualizar(dt);

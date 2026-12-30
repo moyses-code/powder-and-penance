@@ -301,6 +301,17 @@ export const VETERANO = {
   multiplicadorDeExperiencia: 3,
 };
 
+/**
+ * Quando todas as melhorias da classe chegam ao máximo, os condenados despertam:
+ * a cada rodada seguinte, os inimigos ganham um valor fixo além do crescimento
+ * normal. Os dois são partes do valor original do inimigo (2 = +200%).
+ */
+export const DESPERTAR = {
+  vidaPorRodada: 2,
+  danoPorRodada: 0.2,
+  duracaoDaCena: 4, // em segundos; ver sistemas/despertar.js
+};
+
 export const RODADAS = {
   rodadasPorMapa: 5, // depois disso, a porta abre e leva ao próximo mapa
   inimigosNaPrimeira: 7,

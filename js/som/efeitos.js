@@ -624,6 +624,28 @@ export const EFEITOS = {
     },
   },
 
+  /** Despertar: dois sinos muito graves, com a terra tremendo por baixo. */
+  despertar: {
+    volume: 0.85,
+    intervalo: 1,
+    eco: 0.9,
+    importante: true,
+    tocar(voz, { nota }) {
+      const BADALADAS = [0, 1.5]; // a segunda vem junto com a frase
+      BADALADAS.forEach((atraso, i) => {
+        voz.metal({
+          de: nota(0, 0),
+          parciais: PARCIAIS.SINO,
+          volume: 0.5 + i * 0.3,
+          duracao: 3,
+          atraso,
+        });
+        voz.tom({ de: 82, ate: 34, volume: 0.6 + i * 0.3, duracao: 0.9, atraso });
+      });
+      voz.ruido({ de: 70, ate: 190, foco: 0.8, volume: 0.5, ataque: 1.2, duracao: 3 });
+    },
+  },
+
   /** Alaúde em arpejo. A ordem das notas muda a cada vitória. */
   rodadaVencida: {
     volume: 0.18,

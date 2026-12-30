@@ -48,6 +48,7 @@ import {
   desenharTontura,
   desenharZonaDaHabilidade,
 } from './habilidades.js';
+import { desenharDespertar } from './despertar.js';
 import { criarObjetos } from './objetos.js';
 import { DENSIDADE, formar, pintar, tracarArcoGotico } from './pincel.js';
 import { ARMAS, SPRITES } from './sprites.js';
@@ -177,13 +178,18 @@ export class Renderizador {
     // Redesenhado aqui para o véu da câmera lenta não cobrir o jogador.
     if (estaEmCameraLenta) this.desenharJogador(jogo.jogador);
     this.desenharMira(jogo);
+    if (jogo.estado === ESTADO.DESPERTAR) {
+      desenharDespertar(contexto, TODA_A_TELA, jogo);
+      this.desenharJogador(jogo.jogador); // só ele continua visível no escuro
+    }
     contexto.restore();
 
     this.desenharTransicao(jogo);
   }
 
   aplicarTremor(jogo) {
-    const deveTremer = jogo.tremorDeTela > 0 && jogo.estado === ESTADO.JOGANDO;
+    const estaEmMovimento = [ESTADO.JOGANDO, ESTADO.DESPERTAR].includes(jogo.estado);
+    const deveTremer = jogo.tremorDeTela > 0 && estaEmMovimento;
     if (!deveTremer || prefereMenosMovimento.matches) return;
 
     const sortearDesvio = () => Math.round((Math.random() - 0.5) * 5);

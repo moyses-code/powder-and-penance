@@ -7,6 +7,7 @@
  */
 
 import {
+  DESPERTAR,
   FERVOR,
   INIMIGOS,
   INIMIGOS_AVANCADOS,
@@ -34,13 +35,15 @@ export const ACAO = {
 };
 
 export class Inimigo {
-  constructor(tipo, x, y, rodada, ehVeterano) {
+  constructor(tipo, x, y, rodada, ehVeterano, rodadasDesdeODespertar = 0) {
     const dados = TODOS_OS_INIMIGOS[tipo];
     const rodadasDeAperto = Math.max(0, rodada - RODADAS.rodadaDoAperto);
     const forcaDeVida =
-      (1 + RODADAS.aumentoDeVida * (rodada - 1)) * RODADAS.apertoDeVida ** rodadasDeAperto;
+      (1 + RODADAS.aumentoDeVida * (rodada - 1)) * RODADAS.apertoDeVida ** rodadasDeAperto +
+      DESPERTAR.vidaPorRodada * rodadasDesdeODespertar;
     const forcaDeDano =
-      (1 + RODADAS.aumentoDeDano * (rodada - 1)) * RODADAS.apertoDeDano ** rodadasDeAperto;
+      (1 + RODADAS.aumentoDeDano * (rodada - 1)) * RODADAS.apertoDeDano ** rodadasDeAperto +
+      DESPERTAR.danoPorRodada * rodadasDesdeODespertar;
 
     this.tipo = tipo;
     this.dados = dados;

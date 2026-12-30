@@ -34,6 +34,7 @@ const ABERTURA_LATERAL = 0.45;
 /** Volume e brilho (Hz) da música em cada situação. */
 const MUSICA_POR_ESTADO = {
   [ESTADO.JOGANDO]: { volume: 1, brilho: 9000 },
+  [ESTADO.DESPERTAR]: { volume: 0.1, brilho: 500, rapidez: 0.3 },
   [ESTADO.MELHORIA]: { volume: 0.7, brilho: 1400 },
   [ESTADO.PAUSADO]: { volume: 0.45, brilho: 700 },
   [ESTADO.FIM]: { volume: 0.35, brilho: 900 },
@@ -157,7 +158,13 @@ function sortearOutraVersao(anterior) {
 }
 
 function estaEmPartida({ estado, estadoAnterior }) {
-  const ESTADOS_DA_PARTIDA = [ESTADO.JOGANDO, ESTADO.MELHORIA, ESTADO.PAUSADO, ESTADO.FIM];
+  const ESTADOS_DA_PARTIDA = [
+    ESTADO.JOGANDO,
+    ESTADO.DESPERTAR,
+    ESTADO.MELHORIA,
+    ESTADO.PAUSADO,
+    ESTADO.FIM,
+  ];
   // Manual e configurações podem ter sido abertos do menu ou da pausa.
   const estaEmTelaDeApoio = [ESTADO.MANUAL, ESTADO.CONFIGURACOES].includes(estado);
   return ESTADOS_DA_PARTIDA.includes(estaEmTelaDeApoio ? estadoAnterior : estado);

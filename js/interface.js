@@ -239,6 +239,19 @@ export class Interface {
     preencherBarra('barra-experiencia', jogador.experiencia / experienciaNecessaria);
     this.atualizarHabilidade(jogador);
     buscar('hud').classList.toggle('escondido', this.jogo.camera.estaAproximada());
+    this.atualizarCenaDoDespertar();
+  }
+
+  /** Faixas pretas e frase. O tempo vem do jogo; o CSS só usa os valores. */
+  atualizarCenaDoDespertar() {
+    const { despertar } = this.jogo;
+    const cena = buscar('cena-do-despertar');
+    cena.hidden = !despertar;
+    document.body.classList.toggle('em-cena', Boolean(despertar));
+    if (!despertar) return;
+
+    cena.style.setProperty('--fechamento', despertar.obterFechamento());
+    cena.style.setProperty('--frase', despertar.obterForcaDaFrase());
   }
 
   /** Nome da habilidade, porcentagem carregada e a barra. */
