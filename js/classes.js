@@ -126,7 +126,7 @@ export const CLASSES = [
       duracao: 1.8,
       raio: 4,
       perfuracao: 0,
-      raioDaExplosao: 24,
+      raioDaExplosao: 28,
       distanciaDaPonta: 16,
     },
     habilidade: {
