@@ -37,8 +37,6 @@ O ataque é automático, o Jogador escolhe a direção do ataque. A barra do pod
 
 ![Passo Relâmpago do Martial Artist](imagens/passo-relampago.gif)
 
-No nível 5, a Classic ainda escolhe uma trilha: **Pistoleiro** (duas pistolas), **Artilheiro** (metralhadora) ou **Caçador de Feras** (doze de cano duplo).
-
 ## Os inimigos
 
 São 3 inimigos comuns: o Penitente, que cerca em grupo, o Lanceiro, que investe em linha reta, e o Besteiro, que atira de longe. Da wave 6 em diante, outros mais fortes podem aparecer, cada um com a sua mecânica:
@@ -71,9 +69,9 @@ A cada 5 waves, uma porta se abre e leva para outro mapa. Se morrer, o jogo rein
 | [v0.1](https://github.com/moyses-code/powder-and-penance/releases/tag/v0.1) | Primeiro protótipo: 1 personagem, 3 inimigos, 3 mapas |
 | [v0.2](https://github.com/moyses-code/powder-and-penance/releases/tag/v0.2) | 5 classes com poderes, 6 inimigos avançados, porta entre os mapas, som e música |
 | [v0.3](https://github.com/moyses-code/powder-and-penance/releases/tag/v0.3) | Inimigos redesenhados e animados, alerta de vida baixa, classes mais equilibradas |
-| Em teste | Trilhas da Classic e limite das melhorias |
+| Em teste | Limite das melhorias |
 
-**Ideias futuras:** trilhas da Mage, versão para celular e refazer o jogo em uma engine específica, com novas classes, personagens, inimigos e a inclusão de bosses novos.
+**Ideias futuras:** versão para celular e refazer o jogo em uma engine específica, com novas classes, personagens, inimigos e a inclusão de bosses novos.
 
 ## Como foi feito
 

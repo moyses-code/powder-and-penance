@@ -35,7 +35,6 @@ const ABERTURA_LATERAL = 0.45;
 const MUSICA_POR_ESTADO = {
   [ESTADO.JOGANDO]: { volume: 1, brilho: 9000 },
   [ESTADO.MELHORIA]: { volume: 0.7, brilho: 1400 },
-  [ESTADO.TRILHA]: { volume: 0.7, brilho: 1400 },
   [ESTADO.PAUSADO]: { volume: 0.45, brilho: 700 },
   [ESTADO.FIM]: { volume: 0.35, brilho: 900 },
   [ESTADO.ENCERRADO]: { volume: 0, brilho: 700 },
@@ -105,7 +104,7 @@ export class Sonoplastia {
 
     // O primeiro som sai inteiro; só as repetições pesam.
     const reducao = 1 / (1 + PESO_DA_REPETICAO * (memoria.cansaco - 1));
-    const volume = efeito.volume[dados.arma] ?? efeito.volume; // pode variar por arma
+    const volume = efeito.volume[dados.classe] ?? efeito.volume; // pode variar por classe
     const x = dados.x ?? LARGURA_ARENA / 2;
     const voz = new Voz(this.motor, {
       volume: variar(volume * reducao, 0.1),
@@ -158,13 +157,7 @@ function sortearOutraVersao(anterior) {
 }
 
 function estaEmPartida({ estado, estadoAnterior }) {
-  const ESTADOS_DA_PARTIDA = [
-    ESTADO.JOGANDO,
-    ESTADO.MELHORIA,
-    ESTADO.TRILHA,
-    ESTADO.PAUSADO,
-    ESTADO.FIM,
-  ];
+  const ESTADOS_DA_PARTIDA = [ESTADO.JOGANDO, ESTADO.MELHORIA, ESTADO.PAUSADO, ESTADO.FIM];
   // Manual e configurações podem ter sido abertos do menu ou da pausa.
   const estaEmTelaDeApoio = [ESTADO.MANUAL, ESTADO.CONFIGURACOES].includes(estado);
   return ESTADOS_DA_PARTIDA.includes(estaEmTelaDeApoio ? estadoAnterior : estado);

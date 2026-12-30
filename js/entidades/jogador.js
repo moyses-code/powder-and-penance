@@ -4,7 +4,7 @@
  * Os atributos iniciais vêm da classe escolhida (ver classes.js).
  */
 
-import { TIPO_DE_ATAQUE, calcularAlcance } from '../classes.js';
+import { TIPO_DE_ATAQUE } from '../classes.js';
 import {
   ABERTURA_ENTRE_PROJETEIS,
   ALTURA_ARENA,
@@ -23,19 +23,11 @@ import { Projetil } from './projeteis.js';
 /** Folga usada para saber se um ataque chega ao alvo sem bater na parede. */
 const FOLGA_DO_ATAQUE = 2;
 
-/** Canos quentes: segundos de rodada até a metralhadora chegar à maior cadência. */
-const TEMPO_PARA_ESQUENTAR = 25;
-
-/** Último cartucho: quantas vezes o dano de um tiro comum. */
-const DANO_DO_ULTIMO_CARTUCHO = 2;
-
 export class Jogador {
   constructor(classe) {
     this.irParaOCentro();
     this.raio = JOGADOR.raio;
     this.classe = classe;
-    this.trilha = null; // escolhida no nível 5 (ver trilhas.js)
-    this.ataque = classe.ataque; // a trilha troca partes dele
 
     // Atributos que as melhorias podem alterar (ver sistemas/melhorias.js).
     this.vidaMaxima = classe.vida;
@@ -51,15 +43,6 @@ export class Jogador {
     this.alcanceDoGolpe = classe.ataque.alcance ?? 0;
     this.aberturaDoGolpe = classe.ataque.abertura ?? 0;
     this.empurraoDoGolpe = classe.ataque.empurrao ?? 0;
-    // Só para as trilhas (0 ou 1 = ainda não tem a melhoria):
-    this.bonusDoFogoCruzado = 0; // 0.2 = +20% de dano
-    this.cadenciaDaEsquerda = 1; // 1.25 = a pistola esquerda atira 25% mais rápido
-    this.tirosPorCartucho = 0; // tiros comuns entre dois de dano dobrado
-    this.aceleracaoDosCanos = 0; // 0.25 = até 25% mais rápido no fim da rodada
-    this.bonusParado = 0;
-    this.ritmoDaSupressao = 1; // 0.8 = os inimigos atingidos agem a 80%
-    this.danoContraParede = 0; // quantas vezes o dano do jogador
-    this.bonusDoTrofeu = 0;
 
     this.vida = this.vidaMaxima;
     this.nivel = 1;
@@ -74,13 +57,6 @@ export class Jogador {
     this.ultimaMiraManual = null; // { angulo } das setas ou { ponto } do mouse
     this.tempoAteProximoAtaque = 0;
     this.tempoInvulneravel = 0;
-
-    // Estado das armas das trilhas.
-    this.anguloDaEsquerda = 0; // para onde a segunda pistola aponta
-    this.tempoAteTiroDaEsquerda = 0;
-    this.tirosDesdeOCartucho = 0;
-    this.calorDosCanos = 0; // de 0 (rodada começou) a 1 (cadência máxima)
-    this.tempoAtirando = 0; // enquanto dura, o Artilheiro anda mais devagar
 
     this.carga = new CargaDaHabilidade(classe.habilidade);
     this.habilidadeEmUso = null; // enquanto uma ocupa o jogador (ver habilidades.js)
@@ -119,9 +95,6 @@ export class Jogador {
     this.tempoDeProtecao = Math.max(0, this.tempoDeProtecao - dt);
     this.tempoAteProximoAtaque = Math.max(0, this.tempoAteProximoAtaque - dt);
     this.tempoDoGolpe = Math.max(0, this.tempoDoGolpe - dt);
-    this.tempoAteTiroDaEsquerda = Math.max(0, this.tempoAteTiroDaEsquerda - dt);
-    this.tempoAtirando = Math.max(0, this.tempoAtirando - dt);
-    this.calorDosCanos = Math.min(1, jogo.rodadas.tempoDeCombate / TEMPO_PARA_ESQUENTAR);
 
     this.lembrarMiraManual(jogo.entrada);
     this.atualizarHabilidade(dt, jogo);
@@ -134,7 +107,6 @@ export class Jogador {
     // Durante a habilidade, o ataque básico espera.
     const podeAtacar = this.tempoAteProximoAtaque === 0 && !this.habilidadeEmUso;
     if (deveAtacar && podeAtacar) this.atacar(jogo);
-    if (this.ataque.temSegundaPistola) this.usarSegundaPistola(jogo);
   }
 
   /** Lança com a barra cheia e, depois, acompanha até ela terminar. */
@@ -154,9 +126,7 @@ export class Jogador {
     const direcao = entrada.obterMovimento();
     this.estaAndando = direcao.x !== 0 || direcao.y !== 0;
     if (this.estaAndando) this.anguloDoMovimento = Math.atan2(direcao.y, direcao.x);
-    const ritmoDaHabilidade = this.habilidadeEmUso?.multiplicadorDeVelocidade ?? 1;
-    const ritmoDaArma = this.tempoAtirando > 0 ? (this.ataque.ritmoAoAtirar ?? 1) : 1;
-    const avanco = this.velocidade * ritmoDaHabilidade * ritmoDaArma * dt;
+    const avanco = this.velocidade * (this.habilidadeEmUso?.multiplicadorDeVelocidade ?? 1) * dt;
     moverComColisao(this, direcao.x * avanco, direcao.y * avanco);
   }
 
@@ -182,8 +152,7 @@ export class Jogador {
     if (!alvo) return false;
 
     this.apontarPara(alvo);
-    if (this.usaGolpe()) return this.alcancaComGolpe(alvo);
-    return this.ataque.esperaOAlcance ? this.alcancaComTiro(alvo) : true;
+    return this.usaGolpe() ? this.alcancaComGolpe(alvo) : true;
   }
 
   /** Guarda a última direção que o jogador apontou, mesmo depois que ele para. */
@@ -221,50 +190,17 @@ export class Jogador {
   /* ==================== ATAQUE ==================== */
 
   usaGolpe() {
-    return this.ataque.tipo === TIPO_DE_ATAQUE.GOLPE;
-  }
-
-  /** Nome do desenho e do som da arma na mão. */
-  obterIdDaArma() {
-    return this.trilha?.idDaArma ?? this.classe.id;
-  }
-
-  calcularTempoEntreAtaques() {
-    const aquecimento = 1 + this.aceleracaoDosCanos * this.calorDosCanos;
-    return 1 / (this.ataquesPorSegundo * aquecimento);
+    return this.classe.ataque.tipo === TIPO_DE_ATAQUE.GOLPE;
   }
 
   atacar(jogo) {
-    this.tempoAteProximoAtaque = this.calcularTempoEntreAtaques();
-    // A folga evita acelerar por um instante entre um tiro e o seguinte.
-    const FOLGA_ENTRE_TIROS = 0.1;
-    this.tempoAtirando = this.tempoAteProximoAtaque + FOLGA_ENTRE_TIROS;
-    jogo.tocarSom('ataque', { x: this.x, arma: this.obterIdDaArma() });
+    this.tempoAteProximoAtaque = 1 / this.ataquesPorSegundo;
+    jogo.tocarSom('ataque', { x: this.x, classe: this.classe.id });
     if (this.usaGolpe()) {
       this.golpear(jogo);
     } else {
-      const mao = this.ataque.temSegundaPistola ? 'direita' : null;
-      this.lancarProjeteis(jogo, this.anguloDaMira, mao);
+      this.lancarProjeteis(jogo);
     }
-  }
-
-  /**
-   * Pistoleiro: a segunda pistola tem mira e ritmo próprios. Atira sempre no
-   * inimigo mais próximo, mesmo que o jogador esteja mirando em outro.
-   */
-  usarSegundaPistola(jogo) {
-    const alvo = this.encontrarInimigoMaisProximo(jogo.inimigos);
-    if (!alvo) {
-      this.anguloDaEsquerda = this.anguloDaMira;
-      return;
-    }
-
-    this.anguloDaEsquerda = Math.atan2(alvo.y - this.y, alvo.x - this.x);
-    if (this.tempoAteTiroDaEsquerda > 0 || this.habilidadeEmUso) return;
-
-    this.tempoAteTiroDaEsquerda = this.calcularTempoEntreAtaques() / this.cadenciaDaEsquerda;
-    jogo.tocarSom('ataque', { x: this.x, arma: this.obterIdDaArma() });
-    this.lancarProjeteis(jogo, this.anguloDaEsquerda, 'esquerda');
   }
 
   /** Atinge todos no arco à frente e derruba as setas que estiverem nele. */
@@ -283,7 +219,7 @@ export class Jogador {
 
   /** Só visual: o renderizador anima o golpe a partir destes valores. */
   iniciarMovimentoDoGolpe() {
-    this.tempoDoGolpe = this.ataque.duracaoDoMovimento;
+    this.tempoDoGolpe = this.classe.ataque.duracaoDoMovimento;
     this.quantidadeDeGolpes += 1;
   }
 
@@ -311,27 +247,16 @@ export class Jogador {
     return Math.abs(menorDiferenca) <= this.aberturaDoGolpe / 2;
   }
 
-  /** Só para armas de alcance curto: vale a pena atirar daqui? */
-  alcancaComTiro(alvo) {
-    const distancia = Math.hypot(alvo.x - this.x, alvo.y - this.y);
-    return distancia - alvo.raio <= calcularAlcance(this);
-  }
-
-  /** "mao" diz qual pistola do Pistoleiro atirou; é null nas outras armas. */
-  lancarProjeteis(jogo, anguloDaArma, mao) {
-    const { ataque } = this;
-    const ehUltimoCartucho = this.contarCartucho();
-    const dano = this.calcularDanoDoTiro() * (ehUltimoCartucho ? DANO_DO_ULTIMO_CARTUCHO : 1);
+  lancarProjeteis(jogo) {
+    const { ataque } = this.classe;
 
     // Com vários projéteis, abre um leque centralizado na mira.
-    const abertura = ataque.aberturaEntreProjeteis ?? ABERTURA_ENTRE_PROJETEIS;
-    const aberturaTotal = abertura * (this.quantidadeDeProjeteis - 1);
-    const desvio = ataque.desvioDoTiro ? ataque.desvioDoTiro * (Math.random() * 2 - 1) : 0;
-    const primeiroAngulo = anguloDaArma + desvio - aberturaTotal / 2;
+    const aberturaTotal = ABERTURA_ENTRE_PROJETEIS * (this.quantidadeDeProjeteis - 1);
+    const primeiroAngulo = this.anguloDaMira - aberturaTotal / 2;
 
     const ponta = {
-      x: this.x + Math.cos(anguloDaArma) * ataque.distanciaDaPonta,
-      y: this.y + Math.sin(anguloDaArma) * ataque.distanciaDaPonta,
+      x: this.x + Math.cos(this.anguloDaMira) * ataque.distanciaDaPonta,
+      y: this.y + Math.sin(this.anguloDaMira) * ataque.distanciaDaPonta,
     };
     // O tiro sai do corpo quando nascer na ponta da arma daria errado:
     //  - encostado na parede, a ponta ficaria dentro dela
@@ -346,37 +271,19 @@ export class Jogador {
         new Projetil({
           x: origem.x,
           y: origem.y,
-          angulo: primeiroAngulo + abertura * i,
+          angulo: primeiroAngulo + ABERTURA_ENTRE_PROJETEIS * i,
           velocidade: ataque.velocidade,
           duracao: ataque.duracao,
           raio: ataque.raio,
           raioDaExplosao: ataque.raioDaExplosao,
-          aparencia: ehUltimoCartucho ? 'balaForte' : ataque.aparencia,
-          empurrao: ataque.empurrao,
-          mao,
-          dano,
+          aparencia: ataque.aparencia,
+          dano: this.dano,
           perfuracao: this.perfuracao,
           ricochetes: this.ricochetes,
           pertenceAoJogador: true,
         }),
       );
     }
-  }
-
-  calcularDanoDoTiro() {
-    const bonus = this.estaAndando ? 1 : 1 + this.bonusParado;
-    return this.dano * (this.ataque.multiplicadorDeDano ?? 1) * bonus;
-  }
-
-  /** Último cartucho: devolve true quando este tiro é o de dano dobrado. */
-  contarCartucho() {
-    if (this.tirosPorCartucho === 0) return false; // ainda não tem a melhoria
-    if (this.tirosDesdeOCartucho >= this.tirosPorCartucho) {
-      this.tirosDesdeOCartucho = 0;
-      return true;
-    }
-    this.tirosDesdeOCartucho += 1;
-    return false;
   }
 
   /* ==================== VIDA E NÍVEL ==================== */
@@ -414,15 +321,6 @@ export class Jogador {
   subirDeNivel() {
     this.experiencia -= this.obterExperienciaNecessaria();
     this.nivel += 1;
-  }
-
-  /** Troca a arma. As melhorias já escolhidas continuam valendo. */
-  escolherTrilha(trilha) {
-    this.trilha = trilha;
-    this.ataque = { ...this.classe.ataque, ...trilha.ataque };
-    this.ataquesPorSegundo *= trilha.multiplicadorDeCadencia;
-    // Quem já tinha Disparo múltiplo começa com os projéteis extras.
-    this.quantidadeDeProjeteis += (this.ataque.chumbosPorTiro ?? 1) - 1;
   }
 
   obterNivelDaMelhoria(id) {

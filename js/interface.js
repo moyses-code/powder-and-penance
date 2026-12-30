@@ -6,14 +6,8 @@ import { CLASSES, calcularAlcance } from './classes.js';
 import { INIMIGOS, INIMIGOS_AVANCADOS } from './configuracao.js';
 import { criarRetrato, criarRetratoDoInimigo } from './desenho/sprites.js';
 import { ESTADO } from './jogo.js';
-import {
-  contarForaDoMaximo,
-  limiteFoiLiberado,
-  listarBloqueadas,
-  listarDaTrilha,
-} from './sistemas/melhorias.js';
+import { contarForaDoMaximo, limiteFoiLiberado, listarBloqueadas } from './sistemas/melhorias.js';
 import { explicarTeclaOcupada, nomearTecla } from './teclas.js';
-import { listarTrilhas } from './trilhas.js';
 
 const TECLAS_DE_CARTA = {
   anterior: ['KeyA', 'ArrowLeft'],
@@ -42,7 +36,6 @@ export class Interface {
       [ESTADO.MENU]: buscar('tela-menu'),
       [ESTADO.CLASSES]: buscar('tela-classes'),
       [ESTADO.MELHORIA]: buscar('tela-melhoria'),
-      [ESTADO.TRILHA]: buscar('tela-trilha'),
       [ESTADO.PAUSADO]: buscar('tela-pausa'),
       [ESTADO.FIM]: buscar('tela-fim'),
       [ESTADO.MANUAL]: buscar('tela-manual'),
@@ -62,9 +55,7 @@ export class Interface {
     // Um só ouvinte para todos os botões. Cartas têm som próprio, em outro lugar.
     document.addEventListener('click', ({ target }) => {
       const botao = target.closest('button');
-      const temSomProprio = botao?.matches(
-        '#carta-anterior, #proxima-carta, #opcoes-melhoria *, #opcoes-trilha *',
-      );
+      const temSomProprio = botao?.matches('#carta-anterior, #proxima-carta, #opcoes-melhoria *');
       if (botao && !temSomProprio) jogo.tocarSom('botao');
     });
 
@@ -124,7 +115,6 @@ export class Interface {
       if (!numero) return;
       const indice = Number(numero) - 1;
       if (jogo.estado === ESTADO.CLASSES) this.mostrarCarta(indice, indice - this.indiceDaCarta);
-      else if (jogo.estado === ESTADO.TRILHA) jogo.escolherTrilha(indice);
       else jogo.escolherMelhoria(indice);
     });
 
@@ -228,7 +218,7 @@ export class Interface {
     const experienciaNecessaria = jogador.obterExperienciaNecessaria();
 
     escrever('texto-vida', `${jogador.vida}/${jogador.vidaMaxima}`);
-    escrever('texto-classe', nomearClasse(jogador));
+    escrever('texto-classe', jogador.classe.nome);
     escrever('texto-nivel', jogador.nivel);
     escrever('texto-rodada', rodadas.numero);
     escrever('texto-inimigos', rodadas.contarRestantes(this.jogo));
@@ -276,7 +266,6 @@ export class Interface {
     // Sem isto, Espaço clicaria de novo no último botão usado, como o Pausar.
     if (estado === ESTADO.JOGANDO) document.activeElement?.blur();
     if (estado === ESTADO.MELHORIA) this.montarOpcoesDeMelhoria();
-    if (estado === ESTADO.TRILHA) this.montarOpcoesDeTrilha();
     if (estado === ESTADO.FIM) this.montarResumo();
   }
 
@@ -329,43 +318,12 @@ export class Interface {
     buscar('area-das-bloqueadas').hidden = itens.length === 0;
   }
 
-  /** Uma carta para cada trilha, com as melhorias que ela libera. */
-  montarOpcoesDeTrilha() {
-    const { classe } = this.jogo.jogador;
-
-    const cartas = listarTrilhas(classe).map((trilha, indice) => {
-      const carta = document.createElement('button');
-      carta.className = 'carta carta-de-trilha';
-
-      const melhorias = document.createElement('ul');
-      melhorias.append(
-        ...listarDaTrilha(trilha).map(({ nome, descricao }) => {
-          const item = document.createElement('li');
-          item.append(criarElemento('strong', nome), criarElemento('span', descricao));
-          return item;
-        }),
-      );
-
-      carta.append(
-        criarRetrato(classe.id, trilha),
-        criarElemento('b', `${indice + 1}. ${trilha.nome}`),
-        criarElemento('small', trilha.arma),
-        criarElemento('span', trilha.descricao),
-        melhorias,
-      );
-      carta.addEventListener('click', () => this.jogo.escolherTrilha(indice));
-      return carta;
-    });
-
-    buscar('opcoes-trilha').replaceChildren(...cartas);
-  }
-
   montarResumo() {
     const { rodadas, jogador, recorde, bateuRecorde } = this.jogo;
     const textoDoRecorde = bateuRecorde ? 'Novo recorde!' : `Seu recorde é ${recorde}.`;
     escrever(
       'resumo-partida',
-      `Classe: ${nomearClasse(jogador)}. Rodadas vencidas: ${rodadas.vencidas}. Nível alcançado: ${jogador.nivel}. ${textoDoRecorde}`,
+      `Classe: ${jogador.classe.nome}. Rodadas vencidas: ${rodadas.vencidas}. Nível alcançado: ${jogador.nivel}. ${textoDoRecorde}`,
     );
   }
 
@@ -416,11 +374,6 @@ export class Interface {
 
 function aoClicar(id, executar) {
   buscar(id).addEventListener('click', executar);
-}
-
-/** "Classic" ou, depois da escolha, "Classic, Pistoleiro". */
-function nomearClasse({ classe, trilha }) {
-  return trilha ? `${classe.nome}, ${trilha.nome}` : classe.nome;
 }
 
 function descreverNivel(melhoria, jogador, semLimite) {

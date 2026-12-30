@@ -53,7 +53,6 @@ export class Rodadas {
     this.aguardando = comuns + this.avancados.length;
     this.nascimentos = []; // marcas no chão que avisam onde alguém vai nascer
     this.tempoAteProximoGrupo = 0;
-    this.tempoDeCombate = 0; // volta a zero no fim da rodada; aquece os canos do Artilheiro
   }
 
   /**
@@ -133,7 +132,6 @@ export class Rodadas {
   /* ==================== COMBATE ==================== */
 
   atualizarCombate(dt, jogo) {
-    this.tempoDeCombate += dt;
     this.tempoAteProximoGrupo -= dt;
 
     // Arena vazia também chama o próximo grupo, para ninguém ficar esperando.
@@ -266,7 +264,6 @@ export class Rodadas {
   }
 
   vencer(jogo) {
-    this.tempoDeCombate = 0;
     if (this.ehUltimaDoMapa()) {
       this.fase = FASE.PORTA;
       this.tempoDaFase = PORTA.tempoAbrindo;

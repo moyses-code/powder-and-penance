@@ -227,41 +227,26 @@ export const SPRITES = {
   ),
 };
 
-/**
- * Personagem com a arma na mão, em um nicho de pedra, para as cartas de classe e
- * de trilha. Sem "trilha", mostra a arma inicial da classe.
- */
-export function criarRetrato(id, trilha) {
-  const idDaArma = trilha?.idDaArma ?? id;
+/** Personagem com a arma na mão, em um nicho de pedra, para as cartas de classe. */
+export function criarRetrato(id) {
   const POSES = {
     classic: { x: 40, y: 50, angulo: -0.25 },
-    metralhadora: { x: 36, y: 55, angulo: -0.12 },
-    doze: { x: 38, y: 54, angulo: -0.3 },
     berserk: { x: 44, y: 56, angulo: -1.15 },
     martialArtist: { x: 42, y: 51, angulo: -0.15 },
     mage: { x: 48, y: 54, angulo: -1.4 },
     archer: { x: 43, y: 50, angulo: 0 },
   };
-  const pose = POSES[idDaArma];
-  const { imagem, cabo } = ARMAS[idDaArma] ?? ARMAS.punho;
+  const pose = POSES[id];
+  const { imagem, cabo } = ARMAS[id] ?? ARMAS.punho;
   const canvas = criarCanvas(88, 84);
   const contexto = canvas.getContext('2d');
   contexto.imageSmoothingEnabled = false;
   desenharNicho(contexto, canvas.width, canvas.height);
   contexto.drawImage(SPRITES[id].normal[0], 14, 30);
-  if (trilha?.ataque.temSegundaPistola) {
-    desenharArmaDoRetrato(contexto, imagem, cabo, { x: 26, y: 62, angulo: 0.12 });
-  }
-  desenharArmaDoRetrato(contexto, imagem, cabo, pose);
-  return canvas;
-}
-
-function desenharArmaDoRetrato(contexto, imagem, cabo, { x, y, angulo }) {
-  contexto.save();
-  contexto.translate(x, y);
-  contexto.rotate(angulo);
+  contexto.translate(pose.x, pose.y);
+  contexto.rotate(pose.angulo);
   contexto.drawImage(imagem, -cabo.x, -cabo.y);
-  contexto.restore();
+  return canvas;
 }
 
 /** Fundo do retrato: arco gótico com luz de vela e um degrau de pedra. */

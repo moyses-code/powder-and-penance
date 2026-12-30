@@ -16,7 +16,6 @@ const { PROJETIL, GOLPE } = TIPO_DE_ATAQUE;
 /**
  * Campos opcionais:
  *  - exclusivaDe: limita a melhoria a um tipo de ataque
- *  - trilha: limita a uma trilha (ver trilhas.js)
  *  - aindaTemEfeito: devolve false quando subir mais não mudaria nada. Só importa
  *    depois que o limite acaba, para não oferecer uma escolha inútil.
  */
@@ -129,105 +128,6 @@ const MELHORIAS = [
       jogador.alcanceDeColeta *= 1.4;
     },
   },
-
-  /* ---------- Trilha do Pistoleiro ---------- */
-  {
-    id: 'fogoCruzado',
-    nome: 'Fogo cruzado',
-    descricao: '+20% de dano em quem levou tiro das duas pistolas',
-    nivelMaximo: 3,
-    trilha: 'pistoleiro',
-    aplicar: (jogador) => {
-      jogador.bonusDoFogoCruzado += 0.2;
-    },
-  },
-  {
-    id: 'maoEsquerda',
-    nome: 'Mão esquerda',
-    descricao: 'A pistola automática atira 25% mais rápido',
-    nivelMaximo: 3,
-    trilha: 'pistoleiro',
-    aplicar: (jogador) => {
-      jogador.cadenciaDaEsquerda += 0.25;
-    },
-  },
-  {
-    id: 'ultimoCartucho',
-    nome: 'Último cartucho',
-    descricao: 'A cada 6 tiros, o próximo causa o dobro. Cada nível seguinte pede 1 tiro a menos',
-    nivelMaximo: 3,
-    trilha: 'pistoleiro',
-    aindaTemEfeito: (jogador) => jogador.tirosPorCartucho !== 1,
-    aplicar: (jogador) => {
-      const TIROS_NO_PRIMEIRO_NIVEL = 6;
-      const jaTem = jogador.tirosPorCartucho > 0;
-      jogador.tirosPorCartucho = jaTem ? jogador.tirosPorCartucho - 1 : TIROS_NO_PRIMEIRO_NIVEL;
-    },
-  },
-
-  /* ---------- Trilha do Artilheiro ---------- */
-  {
-    id: 'canosQuentes',
-    nome: 'Canos quentes',
-    descricao: 'Atira cada vez mais rápido durante a rodada, até +25%. Volta ao normal no fim dela',
-    nivelMaximo: 3,
-    trilha: 'artilheiro',
-    aplicar: (jogador) => {
-      jogador.aceleracaoDosCanos += 0.25;
-    },
-  },
-  {
-    id: 'peFirme',
-    nome: 'Pé firme',
-    descricao: 'Parado, causa +25% de dano',
-    nivelMaximo: 3,
-    trilha: 'artilheiro',
-    aplicar: (jogador) => {
-      jogador.bonusParado += 0.25;
-    },
-  },
-  {
-    id: 'supressao',
-    nome: 'Supressão',
-    descricao: 'Os tiros deixam os inimigos 15% mais lentos por um instante',
-    nivelMaximo: 3,
-    trilha: 'artilheiro',
-    aplicar: (jogador) => {
-      jogador.ritmoDaSupressao *= 0.85;
-    },
-  },
-
-  /* ---------- Trilha do Caçador de Feras ---------- */
-  {
-    id: 'chumboGrosso',
-    nome: 'Chumbo grosso',
-    descricao: '+1 chumbo por disparo',
-    nivelMaximo: 3,
-    trilha: 'cacador',
-    aplicar: (jogador) => {
-      jogador.quantidadeDeProjeteis += 1;
-    },
-  },
-  {
-    id: 'contraAParede',
-    nome: 'Contra a parede',
-    descricao: 'Quem é empurrado contra a parede leva dano extra',
-    nivelMaximo: 3,
-    trilha: 'cacador',
-    aplicar: (jogador) => {
-      jogador.danoContraParede += 1;
-    },
-  },
-  {
-    id: 'trofeu',
-    nome: 'Troféu',
-    descricao: '+30% de dano em veteranos e inimigos avançados',
-    nivelMaximo: 3,
-    trilha: 'cacador',
-    aplicar: (jogador) => {
-      jogador.bonusDoTrofeu += 0.3;
-    },
-  },
 ];
 
 /** Completa as opções quando quase tudo já está no nível máximo. */
@@ -244,21 +144,13 @@ const CURA = {
 /* ==================== LIMITE ==================== */
 
 /**
- * As que este jogador pode pegar. Ficam de fora as de outra classe ou trilha e as
- * que a trilha retirou: se contassem no limite, ele nunca seria liberado.
+ * As que este jogador pode pegar. Ficam de fora as do outro tipo de ataque: se
+ * contassem no limite, ele nunca seria liberado.
  */
-function listarDoJogador({ classe, trilha }) {
-  return MELHORIAS.filter((melhoria) => {
-    const serveNoAtaque = !melhoria.exclusivaDe || melhoria.exclusivaDe === classe.ataque.tipo;
-    const serveNaTrilha = !melhoria.trilha || melhoria.trilha === trilha?.id;
-    const foiRetirada = trilha?.melhoriasRetiradas.includes(melhoria.id) ?? false;
-    return serveNoAtaque && serveNaTrilha && !foiRetirada;
-  });
-}
-
-/** Trilhas mostram as próprias melhorias antes da escolha. */
-export function listarDaTrilha(trilha) {
-  return MELHORIAS.filter((melhoria) => melhoria.trilha === trilha.id);
+function listarDoJogador({ classe }) {
+  return MELHORIAS.filter(
+    ({ exclusivaDe }) => !exclusivaDe || exclusivaDe === classe.ataque.tipo,
+  );
 }
 
 function estaNoMaximo(melhoria, jogador) {

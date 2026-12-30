@@ -73,10 +73,6 @@ export class Inimigo {
     this.tempoLento = 0;
     this.ritmo = 1; // velocidade com que age enquanto está lento
 
-    // Efeitos das trilhas (ver efeitosDoTiro.js).
-    this.marcasDasPistolas = { direita: 0, esquerda: 0 }; // quanto falta para cada marca sumir
-    this.arremesso = null; // { dano, tempoRestante } de quem pode bater na parede
-
     this.acao = ACAO.PERSEGUIR;
     this.tempoDaAcao = 0; // quanto falta para a ação atual acabar
 
@@ -96,13 +92,7 @@ export class Inimigo {
     this.tempoDerrubado = Math.max(0, this.tempoDerrubado - dt);
     this.tempoLento = Math.max(0, this.tempoLento - dt);
 
-    for (const mao of ['direita', 'esquerda']) {
-      this.marcasDasPistolas[mao] = Math.max(0, this.marcasDasPistolas[mao] - dt);
-    }
-
-    const estavaVivo = this.ativo;
-    this.aplicarEmpurrao(dt, jogo);
-    if (estavaVivo && !this.ativo) return; // morreu ao bater na parede
+    this.aplicarEmpurrao(dt);
     this.tempoDoTranco = Math.max(0, this.tempoDoTranco - dt);
     this.estaAndando = false; // andar() muda para verdadeiro
     if (this.estaDerrubado()) return;
@@ -142,18 +132,11 @@ export class Inimigo {
     this.mudarAcao(ACAO.PERSEGUIR);
   }
 
-  /**
-   * O buraco negro chama isto a cada passo, com a duração curta: ao sair dele, o
-   * efeito acaba logo. Os tiros do Artilheiro usam uma duração maior.
-   */
-  deixarLento(ritmo, duracao = 0.1) {
+  /** O buraco negro chama isto a cada passo; ao sair dele, o efeito acaba logo. */
+  deixarLento(ritmo) {
+    const DURACAO = 0.1;
     this.ritmo = ritmo;
-    this.tempoLento = duracao;
-  }
-
-  /** Se o empurrão o levar a uma parede antes de o tempo acabar, ele se fere. */
-  arremessar(dano, duracao) {
-    this.arremesso = { dano, tempoRestante: duracao };
+    this.tempoLento = DURACAO;
   }
 
   perseguir(dt, jogo) {
@@ -177,31 +160,11 @@ export class Inimigo {
     moverComColisao(this, x, y);
   }
 
-  aplicarEmpurrao(dt, jogo) {
-    const inicio = { x: this.x, y: this.y };
+  aplicarEmpurrao(dt) {
     this.deslocar(this.empurrao.x * dt, this.empurrao.y * dt);
-    if (this.arremesso) this.verificarBatidaNaParede(inicio, dt, jogo);
-
     const atrito = Math.max(0, 1 - 10 * dt);
     this.empurrao.x *= atrito;
     this.empurrao.y *= atrito;
-  }
-
-  /** Melhoria "Contra a parede": andou bem menos que o esperado, então bateu. */
-  verificarBatidaNaParede(inicio, dt, jogo) {
-    this.arremesso.tempoRestante -= dt;
-    const distanciaEsperada = Math.hypot(this.empurrao.x, this.empurrao.y) * dt;
-    const bateu = this.distanciaAte(inicio) < distanciaEsperada * 0.5;
-
-    if (bateu) {
-      const { dano } = this.arremesso;
-      const angulo = Math.atan2(this.empurrao.y, this.empurrao.x);
-      this.arremesso = null; // antes do dano, para a mesma batida não valer duas vezes
-      jogo.soltarParticulas(this.x, this.y, '#aab39f', 6);
-      this.receberDano(dano, angulo, jogo, 0);
-    } else if (this.arremesso.tempoRestante <= 0) {
-      this.arremesso = null;
-    }
   }
 
   ferirAoEncostar(jogo) {
@@ -237,7 +200,7 @@ export class Inimigo {
     this.empurrao.y = Math.sin(anguloDoAtaque) * forcaDoEmpurrao;
     jogo.soltarParticulas(this.x, this.y, '#d8cfb0', 3);
 
-    jogo.tocarSom('acerto', { x: this.x, arma: jogo.jogador.obterIdDaArma() });
+    jogo.tocarSom('acerto', { x: this.x, classe: jogo.jogador.classe.id });
     if (this.vida <= 0) this.morrer(jogo);
   }
 

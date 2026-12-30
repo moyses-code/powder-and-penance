@@ -17,7 +17,6 @@ import { sortearMelhorias } from './sistemas/melhorias.js';
 import { lerPreferencias, salvarPreferencias } from './sistemas/preferencias.js';
 import { lerRecorde, salvarRecorde } from './sistemas/recorde.js';
 import { Rodadas } from './sistemas/rodadas.js';
-import { NIVEL_DA_TRILHA, listarTrilhas } from './trilhas.js';
 
 /** Situações possíveis do jogo. Só em JOGANDO o tempo da partida corre. */
 export const ESTADO = {
@@ -28,7 +27,6 @@ export const ESTADO = {
   ENCERRADO: 'encerrado',
   JOGANDO: 'jogando',
   MELHORIA: 'melhoria',
-  TRILHA: 'trilha',
   PAUSADO: 'pausado',
   FIM: 'fim',
 };
@@ -220,27 +218,10 @@ export class Jogo {
       this.tocarSom('derrota');
     } else if (this.jogador.podeSubirDeNivel()) {
       this.jogador.subirDeNivel();
+      this.opcoesDeMelhoria = sortearMelhorias(this.jogador);
+      this.estado = ESTADO.MELHORIA;
       this.tocarSom('subiuDeNivel');
-      if (this.deveEscolherTrilha()) {
-        this.estado = ESTADO.TRILHA;
-      } else {
-        this.opcoesDeMelhoria = sortearMelhorias(this.jogador);
-        this.estado = ESTADO.MELHORIA;
-      }
     }
-  }
-
-  deveEscolherTrilha() {
-    const temTrilhas = listarTrilhas(this.jogador.classe).length > 0;
-    return temTrilhas && this.jogador.nivel === NIVEL_DA_TRILHA;
-  }
-
-  escolherTrilha(indice) {
-    const trilha = listarTrilhas(this.jogador.classe)[indice];
-    if (this.estado !== ESTADO.TRILHA || !trilha) return;
-
-    this.jogador.escolherTrilha(trilha);
-    this.voltarALuta();
   }
 
   escolherMelhoria(indice) {
@@ -248,11 +229,6 @@ export class Jogo {
     if (this.estado !== ESTADO.MELHORIA || !melhoria) return;
 
     this.jogador.receberMelhoria(melhoria);
-    this.voltarALuta();
-  }
-
-  /** Depois de escolher uma melhoria ou a trilha. */
-  voltarALuta() {
     this.tocarSom('melhoriaEscolhida');
     // Um instante de proteção para o jogador se situar ao voltar.
     this.jogador.tempoInvulneravel = JOGADOR.tempoInvulneravel;

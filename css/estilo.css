@@ -549,38 +549,6 @@ kbd {
   visibility: visible;
 }
 
-/* --- Cartas de trilha: a arma no alto e as melhorias embaixo --- */
-#tela-trilha .conteudo {
-  max-width: 1040px;
-}
-
-.carta-de-trilha canvas {
-  width: 176px; /* 2x o tamanho original de 88 pixels */
-  max-width: 100%;
-  margin: 0 auto;
-  image-rendering: pixelated;
-}
-
-.carta-de-trilha ul {
-  margin: 6px 0 0;
-  padding: 12px 0 0;
-  border-top: 2px solid var(--pedra-clara);
-  list-style: none;
-  display: grid;
-  gap: 8px;
-  text-align: left;
-  font-size: 17px;
-}
-
-.carta-de-trilha li {
-  display: grid;
-}
-
-.carta-de-trilha strong {
-  color: var(--ouro);
-  font-weight: 600;
-}
-
 /* --- Configurações: tecla do poder --- */
 .linha-de-tecla {
   display: flex;
@@ -780,18 +748,6 @@ kbd {
 @media (max-height: 820px) {
   .carta-de-classe canvas {
     width: 176px; /* 2x */
-  }
-
-  .carta-de-trilha canvas {
-    width: 88px; /* 1x */
-  }
-
-  .carta-de-trilha {
-    padding-block: 12px;
-  }
-
-  #tela-trilha .conteudo {
-    gap: 12px;
   }
 }
 

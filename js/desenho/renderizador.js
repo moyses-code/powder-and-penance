@@ -69,9 +69,6 @@ const CORES = {
 
 const APARENCIA_DOS_PROJETEIS = {
   bala: { cor: '#fff1c4', brilho: '#ff9a4a', raioDoBrilho: 9, comprimento: 6 },
-  balaPequena: { cor: '#ffe2a0', brilho: '#ff9a4a', raioDoBrilho: 6, comprimento: 4 },
-  balaForte: { cor: '#ffffff', brilho: '#ffd76a', raioDoBrilho: 16, comprimento: 9 }, // Último cartucho
-  chumbo: { cor: '#ffd9a8', brilho: '#ff9a4a', raioDoBrilho: 6, comprimento: 3 },
   flecha: { cor: '#e8d9b0', brilho: '#c9e29a', raioDoBrilho: 7, comprimento: 14 },
   magia: { cor: '#7fe0ff', brilho: '#4aa8ff', raioDoBrilho: 22, comprimento: 8 },
   seta: { cor: '#ff9a4a', brilho: '#ff9a4a', raioDoBrilho: 13, comprimento: 11 }, // Besteiro
@@ -352,36 +349,15 @@ export class Renderizador {
     if (jogador.classe.id === 'martialArtist') {
       this.desenharSocoOuChute(jogador);
     } else {
-      this.desenharArma(
-        ARMAS[jogador.obterIdDaArma()],
-        jogador,
-        this.calcularAnguloDaArma(jogador),
-      );
+      this.desenharArma(ARMAS[jogador.classe.id], jogador, this.calcularAnguloDaArma(jogador));
     }
-    if (jogador.ataque.temSegundaPistola) this.desenharSegundaPistola(jogador);
-    if (jogador.aceleracaoDosCanos > 0) this.desenharCalorDosCanos(jogador);
     this.contexto.globalAlpha = 1;
     if (jogador.tempoDoGolpe > 0) this.desenharRastroDoGolpe(jogador);
   }
 
-  /** Fica na outra mão, do lado oposto ao da mira. */
-  desenharSegundaPistola(jogador) {
-    const lado = Math.cos(jogador.anguloDaMira) < 0 ? 1 : -1;
-    const maoEsquerda = { x: jogador.x + lado * 5, y: jogador.y + 2 };
-    this.desenharArma(ARMAS.classic, maoEsquerda, jogador.anguloDaEsquerda);
-  }
-
-  /** A ponta dos canos fica em brasa conforme a cadência sobe. */
-  desenharCalorDosCanos(jogador) {
-    const { distanciaDaPonta } = jogador.ataque;
-    const x = jogador.x + Math.cos(jogador.anguloDaMira) * distanciaDaPonta;
-    const y = jogador.y - 3 + Math.sin(jogador.anguloDaMira) * distanciaDaPonta;
-    desenharBrilho(this.contexto, CORES.perigo, x, y, 9, jogador.calorDosCanos * 0.8);
-  }
-
   /** De 0 (golpe começou) a 1 (terminou). */
   calcularProgressoDoGolpe(jogador) {
-    return 1 - jogador.tempoDoGolpe / jogador.ataque.duracaoDoMovimento;
+    return 1 - jogador.tempoDoGolpe / jogador.classe.ataque.duracaoDoMovimento;
   }
 
   /** O machado varre o arco do golpe; as outras armas só apontam para a mira. */
