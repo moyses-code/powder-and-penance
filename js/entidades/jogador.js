@@ -68,6 +68,10 @@ export class Jogador {
     this.habilidadeEmUso = null; // enquanto uma ocupa o jogador (ver habilidades.js)
     this.tempoDeProtecao = 0; // como tempoInvulneravel, mas sem piscar
 
+    // Usados só quando ele anda sozinho, para contornar paredes (ver navegacao.js).
+    this.tempoDeDesvio = 0;
+    this.rota = null;
+
     // Usados pelo renderizador para animar o golpe.
     this.tempoDoGolpe = 0;
     this.quantidadeDeGolpes = 0;
@@ -94,6 +98,28 @@ export class Jogador {
     this.estaAndando = true;
     this.tempoInvulneravel = 0; // sem piscar
     this.habilidadeEmUso = null; // o laço não pode puxá-lo de volta à outra sala
+  }
+
+  /** Larga o poder e para de piscar, para a cena do despertar o conduzir. */
+  prepararParaACena() {
+    this.tempoInvulneravel = 0;
+    this.habilidadeEmUso = null;
+    this.tempoDoGolpe = 0;
+  }
+
+  /** Passo automático até "destino", pelo caminho que "navegacao" indicar. */
+  andarSozinho(destino, velocidade, navegacao, dt) {
+    const passo = velocidade * dt;
+    if (Math.hypot(destino.x - this.x, destino.y - this.y) <= passo) {
+      this.x = destino.x;
+      this.y = destino.y;
+      this.estaAndando = false;
+      return;
+    }
+    const direcao = navegacao.obterDirecao(this, destino, dt);
+    moverComColisao(this, direcao.x * passo, direcao.y * passo);
+    this.anguloDaMira = Math.atan2(direcao.y, direcao.x);
+    this.estaAndando = true;
   }
 
   atualizar(dt, jogo) {

@@ -192,7 +192,8 @@ export class Renderizador {
     const deveTremer = jogo.tremorDeTela > 0 && estaEmMovimento;
     if (!deveTremer || prefereMenosMovimento.matches) return;
 
-    const sortearDesvio = () => Math.round((Math.random() - 0.5) * 5);
+    const alcance = jogo.estado === ESTADO.DESPERTAR ? 10 : 5; // na cena, treme mais forte
+    const sortearDesvio = () => Math.round((Math.random() - 0.5) * alcance);
     this.contexto.translate(sortearDesvio(), sortearDesvio());
   }
 

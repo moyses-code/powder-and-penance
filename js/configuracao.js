@@ -311,7 +311,8 @@ export const DESPERTAR = {
   ultimaRodadaSemReforco: 25, // a cena acontece na passagem para a seguinte
   reforcoLeve: { vida: 0.5, dano: 0.05 },
   reforcoForte: { vida: 2, dano: 0.2 },
-  duracaoDaCena: 4, // em segundos; ver sistemas/despertar.js
+  // Segundos com o jogador parado no centro da sala. Antes, ele anda até lá.
+  duracaoNoCentro: 5.8,
 };
 
 export const RODADAS = {

@@ -3,56 +3,89 @@
  * O tempo da cena está em sistemas/despertar.js.
  */
 
-import { ALTURA_ARENA, LARGURA_ARENA } from '../configuracao.js';
-import { limitar } from '../mapa.js';
+import {
+  ALTURA_ARENA,
+  ALTURA_DA_FACHADA,
+  ALTURA_VISIVEL,
+  LARGURA_ARENA,
+} from '../configuracao.js';
 import { desenharBrilho } from './atmosfera.js';
 import { criarSorteador, pintar } from './pincel.js';
 
-const QUANTIDADE_DE_OLHOS = 34;
+const QUANTIDADE_DE_OLHOS = 420;
 const COR_DOS_OLHOS = '#ff4a2e';
 const MEIO_DOS_OLHOS = '#ffd9a0';
-const ESCURIDAO_MAXIMA = 0.9;
+const ESCURIDAO_MAXIMA = 0.93;
+const FORCA_DO_CLARAO = 0.4; // o vermelho que toma a tela quando a frase cai
 
-/**
- * Lugar de cada par de olhos em relação ao jogador, em três anéis, do mais longe
- * ao mais perto: assim o cerco parece se fechar.
- */
+/** Em que ponto da arena fica cada par, na ordem em que se acendem. */
 const OLHOS = criarOlhos();
 
 function criarOlhos() {
   const sortear = criarSorteador(1307);
-  const ANEIS = [200, 145, 95];
-  return Array.from({ length: QUANTIDADE_DE_OLHOS }, (_, indice) => {
-    const ordem = indice / (QUANTIDADE_DE_OLHOS - 1);
-    const anel = ANEIS[Math.min(ANEIS.length - 1, Math.floor(ordem * ANEIS.length))];
-    const angulo = indice * 2.4 + sortear() * 0.5; // 2.4 espalha sem formar fila
-    const distancia = anel + (sortear() - 0.5) * 34;
-    return {
-      ordem,
-      x: Math.cos(angulo) * distancia,
-      y: Math.sin(angulo) * distancia * 0.62, // a arena é mais larga que alta
-      tamanho: 1 + sortear() * 0.8,
+  // Os dois primeiros ficam sozinhos por um tempo, então têm lugar certo: um de
+  // cada lado do jogador, que está no centro.
+  const olhos = [
+    { x: 138, y: 118, tamanho: 1.5 },
+    { x: 352, y: 158, tamanho: 1.6 },
+  ];
+  while (olhos.length < QUANTIDADE_DE_OLHOS) {
+    olhos.push({ ...escolherLugarVazio(olhos, sortear), tamanho: 0.65 + sortear() * 0.7 });
+  }
+  return olhos;
+}
+
+/**
+ * Sorteia alguns lugares e fica com o mais afastado dos olhos que já existem.
+ * Assim eles se espalham por igual, sejam 10 ou 400, e nenhum cobre o outro.
+ */
+function escolherLugarVazio(olhos, sortear) {
+  const TENTATIVAS = 20;
+  const DISTANCIA_DO_JOGADOR = 36; // para ninguém cobrir o personagem
+  const centro = { x: LARGURA_ARENA / 2, y: ALTURA_ARENA / 2 };
+  let melhor = null;
+  let maiorFolga = -Infinity;
+
+  for (let i = 0; i < TENTATIVAS; i++) {
+    const lugar = {
+      x: 8 + sortear() * (LARGURA_ARENA - 16),
+      y: 8 - ALTURA_DA_FACHADA + sortear() * (ALTURA_VISIVEL - 16),
     };
+    if (Math.hypot(lugar.x - centro.x, lugar.y - centro.y) < DISTANCIA_DO_JOGADOR) continue;
+    const folga = Math.min(...olhos.map((olho) => medirFolga(lugar, olho)));
+    if (folga <= maiorFolga) continue;
+    maiorFolga = folga;
+    melhor = lugar;
+  }
+  return melhor ?? { x: 8, y: 8 };
+}
+
+/** Um par é largo e baixo: lado a lado precisa de mais espaço que um sobre o outro. */
+function medirFolga(a, b) {
+  const PESO_DA_LARGURA = 0.55;
+  return Math.hypot((a.x - b.x) * PESO_DA_LARGURA, a.y - b.y);
+}
+
+export function desenharDespertar(contexto, area, { despertar }) {
+  const escuridao = despertar.obterEscuridao() * ESCURIDAO_MAXIMA;
+  const impacto = despertar.obterImpacto();
+  cobrirTela(contexto, area, `rgb(5 3 7 / ${escuridao * 100}%)`);
+  cobrirTela(contexto, area, `rgb(150 22 10 / ${impacto * FORCA_DO_CLARAO * 100}%)`);
+
+  OLHOS.forEach(({ x, y, tamanho }, indice) => {
+    const forca = despertar.obterForcaDosOlhos(indice, OLHOS.length);
+    // No impacto, todos se arregalam ao mesmo tempo.
+    if (forca > 0) desenharParDeOlhos(contexto, x, y, tamanho * (1 + 0.4 * impacto), forca);
   });
 }
 
-export function desenharDespertar(contexto, area, { despertar, jogador }) {
-  const escuridao = despertar.obterFechamento() * ESCURIDAO_MAXIMA;
-  pintar(contexto, `rgb(5 3 7 / ${escuridao * 100}%)`, area.x, area.y, area.largura, area.altura);
-
-  for (const olho of OLHOS) {
-    const forca = despertar.obterForcaDosOlhos(olho.ordem);
-    // Perto da parede, o par é trazido para dentro da arena.
-    const x = limitar(jogador.x + olho.x, 22, LARGURA_ARENA - 22);
-    const y = limitar(jogador.y + olho.y, 24, ALTURA_ARENA - 30);
-    if (forca > 0) desenharParDeOlhos(contexto, x, y, olho.tamanho, forca);
-  }
+function cobrirTela(contexto, { x, y, largura, altura }, cor) {
+  const SOBRA = 8; // cobre também a borda que o tremor da tela descobre
+  pintar(contexto, cor, x - SOBRA, y - SOBRA, largura + SOBRA * 2, altura + SOBRA * 2);
 }
 
 function desenharParDeOlhos(contexto, x, y, tamanho, forca) {
-  // Dois brilhos: um largo e fraco, e um forte só junto dos olhos.
-  desenharBrilho(contexto, COR_DOS_OLHOS, x, y, 15 * tamanho, 0.16 * forca);
-  desenharBrilho(contexto, COR_DOS_OLHOS, x, y, 7 * tamanho, 0.4 * forca);
+  desenharBrilho(contexto, COR_DOS_OLHOS, x, y, 9 * tamanho, 0.36 * forca);
 
   contexto.globalAlpha = forca;
   // Começam como um risco e se abrem.

@@ -168,10 +168,9 @@ export class Jogo {
   comecarDespertar() {
     this.despertar = new Despertar();
     this.estado = ESTADO.DESPERTAR;
-    this.tocarSom('despertar');
   }
 
-  /** Durante a cena, só ela avança: jogador e inimigos ficam parados. */
+  /** Durante a cena, só ela avança: ninguém age, e é ela que conduz o jogador. */
   atualizarDespertar(dt) {
     this.despertar.atualizar(dt, this);
     if (!this.despertar.terminou()) return;

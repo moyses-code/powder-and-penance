@@ -624,25 +624,40 @@ export const EFEITOS = {
     },
   },
 
-  /** Despertar: dois sinos muito graves, com a terra tremendo por baixo. */
-  despertar: {
-    volume: 0.85,
+  /**
+   * Cena do despertar, 1: uma batida para cada um dos primeiros olhos, uma corrida
+   * de batidas quando eles tomam a tela, e um grave enquanto a câmera se aproxima.
+   * Os tempos acompanham sistemas/despertar.js.
+   */
+  olhosSeAcendem: {
+    volume: 0.8,
     intervalo: 1,
-    eco: 0.9,
+    eco: 0.6,
+    importante: true,
+    tocar(voz) {
+      const BATIDAS = [0, 0.5, 0.9, 1.15, 1.36, 1.53, 1.67, 1.78, 1.87, 1.94]; // em segundos
+      BATIDAS.forEach((atraso, i) => {
+        const volume = 0.45 + i * 0.05;
+        voz.tom({ de: 74, ate: 36, volume, duracao: 0.24, atraso });
+        voz.ruido({ de: 260, ate: 90, filtro: 'lowpass', volume: 0.2, duracao: 0.1, atraso });
+      });
+      // Um sopro que cresce com a multidão e corta de repente.
+      const MULTIDAO = { ataque: 1.05, duracao: 1.12, atraso: 0.9 };
+      voz.ruido({ de: 90, ate: 1100, foco: 0.8, volume: 0.45, ...MULTIDAO });
+      voz.tom({ de: 58, ate: 41, volume: 0.45, ataque: 0.5, duracao: 0.85, atraso: 2.1 });
+    },
+  },
+
+  /** Cena do despertar, 2: o sino grande e a pancada, quando a frase cai. */
+  condenadosDespertam: {
+    volume: 1,
+    intervalo: 1,
+    eco: 1,
     importante: true,
     tocar(voz, { nota }) {
-      const BADALADAS = [0, 1.5]; // a segunda vem junto com a frase
-      BADALADAS.forEach((atraso, i) => {
-        voz.metal({
-          de: nota(0, 0),
-          parciais: PARCIAIS.SINO,
-          volume: 0.5 + i * 0.3,
-          duracao: 3,
-          atraso,
-        });
-        voz.tom({ de: 82, ate: 34, volume: 0.6 + i * 0.3, duracao: 0.9, atraso });
-      });
-      voz.ruido({ de: 70, ate: 190, foco: 0.8, volume: 0.5, ataque: 1.2, duracao: 3 });
+      voz.metal({ de: nota(0, 0), parciais: PARCIAIS.SINO, volume: 0.85, duracao: 4 });
+      voz.tom({ de: 96, ate: 28, volume: 1, duracao: 1.3 });
+      voz.ruido({ de: 900, ate: 70, filtro: 'lowpass', volume: 0.6, duracao: 0.7 });
     },
   },
 

@@ -55,6 +55,14 @@ export class Camera {
     this.manterDentroDaArena();
   }
 
+  /** Para a cena do despertar, que decide sozinha quanto aproximar. */
+  enquadrar({ x, y }, zoom) {
+    if (evitaMovimento?.matches) return;
+    this.zoom = zoom;
+    this.centro = { x, y };
+    this.manterDentroDaArena();
+  }
+
   /** Sem isto, perto das paredes apareceria o vazio fora do mapa. */
   manterDentroDaArena() {
     const metadeDaLargura = LARGURA_ARENA / this.zoom / 2;

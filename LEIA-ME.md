@@ -50,7 +50,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/entidades/quedas.js` | O tempo das animações de morte e dos braços que o Zumbi perde |
 | `js/entidades/` (demais) | Jogador, projéteis, essências e partículas |
 | `js/sistemas/melhorias.js` | As melhorias, o sorteio e o limite |
-| `js/sistemas/despertar.js` | O tempo da cena "Os condenados despertam" |
+| `js/sistemas/despertar.js` | A cena "Os condenados despertam": o tempo e a caminhada até o centro |
 | `js/sistemas/` (demais) | Rodadas, porta e recorde |
 | `js/som/efeitos.js` | A receita de cada som: armas, poderes, inimigos e menus |
 | `js/som/sonoplastia.js` | Decide o que soa e evita repetição e excesso |
@@ -76,7 +76,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `index.html` e `css/estilo.css` | Os textos e a aparência das telas |
 
 Existem dois `habilidades.js`: em `entidades/` ficam as regras e em `desenho/`, o visual.
-O mesmo vale para `despertar.js`: em `sistemas/` fica o tempo da cena e em `desenho/`, o visual.
+O mesmo vale para `despertar.js`: em `sistemas/` ficam o tempo da cena e a caminhada, e em `desenho/`, o visual.
 
 O Carneiro do Sino se chama `sineiro` no código, porque substituiu o antigo Sineiro.
 
