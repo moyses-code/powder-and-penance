@@ -12,6 +12,7 @@ export class CargaDaHabilidade {
   constructor({ mortesParaCarregar, cargaPorMorteDaHabilidade = 0 }) {
     this.mortesParaCarregar = mortesParaCarregar; // na rodada 1
     this.cargaPorMorteDaHabilidade = cargaPorMorteDaHabilidade;
+    this.bonusDeCarga = 0; // melhoria Prece breve: 0.15 = cada morte vale 15% mais
     this.proporcao = 0;
   }
 
@@ -37,7 +38,7 @@ export class CargaDaHabilidade {
     if (INVOCADOS[inimigo.tipo]) return;
 
     const valor = foiPelaHabilidade ? this.cargaPorMorteDaHabilidade : 1;
-    const acrescimo = valor / this.calcularMortesNecessarias(rodada);
+    const acrescimo = (valor * (1 + this.bonusDeCarga)) / this.calcularMortesNecessarias(rodada);
     this.proporcao += acrescimo;
     // Somar 12 vezes 1/12 pode dar 0,99999 em vez de 1. Sem isto, a barra
     // ficaria em 99% e pediria um inimigo a mais.

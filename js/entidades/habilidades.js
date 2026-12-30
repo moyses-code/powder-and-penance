@@ -147,7 +147,8 @@ class Laco extends HabilidadeEmUso {
       this.inimigosAtingidos.add(inimigo);
       inimigo.derrubar(this.dados.tempoDerrubado);
       const angulo = calcularAnguloAte(jogador, inimigo);
-      ferirComHabilidade(inimigo, jogador.dano * this.dados.multiplicadorDeDano, angulo, jogo);
+      const dano = jogador.calcularDano() * this.dados.multiplicadorDeDano;
+      ferirComHabilidade(inimigo, dano, angulo, jogo);
     }
   }
 }
@@ -199,7 +200,7 @@ class GiroDoMachado extends HabilidadeEmUso {
 
   golpearEmVolta(jogo) {
     const { jogador } = jogo;
-    const dano = jogador.dano * this.dados.multiplicadorDeDano;
+    const dano = jogador.calcularDano() * this.dados.multiplicadorDeDano;
 
     for (const inimigo of jogo.inimigos) {
       const foiFeridoHaPouco = this.tempoGirando < (this.proximoGolpeEm.get(inimigo) ?? 0);
@@ -300,7 +301,7 @@ class PassoRelampago extends HabilidadeEmUso {
     jogo.soltarParticulas(alvo.x, alvo.y, '#ffd95a', 8);
 
     this.inimigosAtingidos.add(alvo);
-    const dano = jogador.dano * this.dados.multiplicadorDeDano;
+    const dano = jogador.calcularDano() * this.dados.multiplicadorDeDano;
     ferirComHabilidade(alvo, dano, angulo, jogo, this.dados.empurrao);
   }
 
@@ -372,7 +373,7 @@ class PreparoDaChuva extends HabilidadeEmUso {
     if (this.tempoRestante > 0) return;
 
     this.ativo = false;
-    const dano = jogo.jogador.dano * this.dados.multiplicadorDeDano;
+    const dano = jogo.jogador.calcularDano() * this.dados.multiplicadorDeDano;
     jogo.zonas.push(new ChuvaDeFlechas({ ...this.alvo, dados: this.dados, dano }));
   }
 }

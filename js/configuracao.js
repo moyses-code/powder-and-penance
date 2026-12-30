@@ -33,6 +33,12 @@ export const JOGADOR = {
   curaPorRodada: 20,
 };
 
+/** Melhoria que salva o jogador da morte, uma vez por partida. */
+export const ULTIMA_VELA = {
+  parteDaVida: 0.3, // volta com 30% da vida máxima
+  tempoDeProtecao: 1.5, // sem levar dano, para sair do meio dos inimigos
+};
+
 /**
  * Bordas vermelhas que avisam que a vida está baixa.
  * Os três limites são partes da vida máxima (0.4 = 40%), então valem para

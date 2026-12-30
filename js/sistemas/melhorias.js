@@ -13,9 +13,19 @@ import { TIPO_DE_ATAQUE } from '../classes.js';
 const OPCOES_POR_NIVEL = 3;
 const { PROJETIL, GOLPE } = TIPO_DE_ATAQUE;
 
+/** Nível do jogador em que as quatro últimas da lista começam a aparecer. */
+const NIVEL_DAS_TARDIAS = 10;
+
 /**
  * Campos opcionais:
  *  - exclusivaDe: limita a melhoria a um tipo de ataque
+ *  - retiradaDe: classes que não podem pegá-la, pelo "id" (ver classes.js)
+ *  - maximoPorClasse: nível máximo diferente em alguma classe. Vale sempre, mesmo
+ *    depois que o limite acaba
+ *  - apareceNoNivel: nível do jogador em que ela entra no sorteio. No começo, opções
+ *    demais tirariam a vez das que dão força, e todas as classes ficariam mais fracas
+ *  - nuncaPassaDoMaximo: também não sobe depois que o limite acaba. É para as que
+ *    protegem: sem isto, o jogador deixaria de levar dano
  *  - aindaTemEfeito: devolve false quando subir mais não mudaria nada. Só importa
  *    depois que o limite acaba, para não oferecer uma escolha inútil.
  */
@@ -44,6 +54,7 @@ const MELHORIAS = [
     descricao: '+1 projétil por ataque, em leque',
     nivelMaximo: 3,
     exclusivaDe: PROJETIL,
+    maximoPorClasse: { mage: 1 }, // cada magia a mais também explode
     aplicar: (jogador) => {
       jogador.quantidadeDeProjeteis += 1;
     },
@@ -54,6 +65,7 @@ const MELHORIAS = [
     descricao: 'O projétil atravessa +1 inimigo',
     nivelMaximo: 3,
     exclusivaDe: PROJETIL,
+    retiradaDe: ['classic', 'mage'], // é a marca da Archer; na Mage, explodiria em cada um
     aplicar: (jogador) => {
       jogador.perfuracao += 1;
     },
@@ -64,6 +76,7 @@ const MELHORIAS = [
     descricao: 'O projétil quica +1 vez nas paredes',
     nivelMaximo: 3,
     exclusivaDe: PROJETIL,
+    retiradaDe: ['archer'],
     aplicar: (jogador) => {
       jogador.ricochetes += 1;
     },
@@ -96,6 +109,7 @@ const MELHORIAS = [
     descricao: 'O golpe empurra 40% mais forte',
     nivelMaximo: 3,
     exclusivaDe: GOLPE,
+    retiradaDe: ['martialArtist'], // jogaria o inimigo para fora do alcance dela
     aplicar: (jogador) => {
       jogador.empurraoDoGolpe *= 1.4;
     },
@@ -128,6 +142,49 @@ const MELHORIAS = [
       jogador.alcanceDeColeta *= 1.4;
     },
   },
+  {
+    id: 'malha',
+    apareceNoNivel: NIVEL_DAS_TARDIAS,
+    nome: 'Malha benzida',
+    descricao: 'Recebe 8% menos dano',
+    nivelMaximo: 3,
+    nuncaPassaDoMaximo: true,
+    aplicar: (jogador) => {
+      jogador.reducaoDeDano += 0.08;
+    },
+  },
+  {
+    id: 'prece',
+    apareceNoNivel: NIVEL_DAS_TARDIAS,
+    nome: 'Prece breve',
+    descricao: 'O poder carrega 15% mais rápido',
+    nivelMaximo: 3,
+    nuncaPassaDoMaximo: true,
+    aplicar: (jogador) => {
+      jogador.carga.bonusDeCarga += 0.15;
+    },
+  },
+  {
+    id: 'furia',
+    apareceNoNivel: NIVEL_DAS_TARDIAS,
+    nome: 'Fúria dos condenados',
+    descricao: 'Com 40% da vida ou menos, +15% do dano inicial',
+    nivelMaximo: 3,
+    aplicar: (jogador) => {
+      jogador.danoExtraEmPerigo += jogador.classe.dano * 0.15;
+    },
+  },
+  {
+    id: 'ultimaVela',
+    apareceNoNivel: NIVEL_DAS_TARDIAS,
+    nome: 'Última vela',
+    descricao: 'Uma vez por partida, volta da morte com 30% da vida',
+    nivelMaximo: 1,
+    nuncaPassaDoMaximo: true,
+    aplicar: (jogador) => {
+      jogador.temUltimaVela = true;
+    },
+  },
 ];
 
 /** Completa as opções quando quase tudo já está no nível máximo. */
@@ -144,17 +201,22 @@ const CURA = {
 /* ==================== LIMITE ==================== */
 
 /**
- * As que este jogador pode pegar. Ficam de fora as do outro tipo de ataque: se
- * contassem no limite, ele nunca seria liberado.
+ * As que este jogador pode pegar. Ficam de fora as do outro tipo de ataque e as
+ * retiradas da classe: se contassem no limite, ele nunca seria liberado.
  */
 function listarDoJogador({ classe }) {
-  return MELHORIAS.filter(
-    ({ exclusivaDe }) => !exclusivaDe || exclusivaDe === classe.ataque.tipo,
-  );
+  return MELHORIAS.filter(({ exclusivaDe, retiradaDe }) => {
+    const serveNoAtaque = !exclusivaDe || exclusivaDe === classe.ataque.tipo;
+    return serveNoAtaque && !retiradaDe?.includes(classe.id);
+  });
+}
+
+export function obterNivelMaximo(melhoria, { classe }) {
+  return melhoria.maximoPorClasse?.[classe.id] ?? melhoria.nivelMaximo;
 }
 
 function estaNoMaximo(melhoria, jogador) {
-  return jogador.obterNivelDaMelhoria(melhoria.id) >= melhoria.nivelMaximo;
+  return jogador.obterNivelDaMelhoria(melhoria.id) >= obterNivelMaximo(melhoria, jogador);
 }
 
 /** Verdadeiro quando todas chegaram ao máximo. A partir daí, voltam a subir. */
@@ -177,11 +239,18 @@ export function contarForaDoMaximo(jogador) {
 
 function listarDisponiveis(jogador) {
   if (!limiteFoiLiberado(jogador)) {
-    return listarDoJogador(jogador).filter((melhoria) => !estaNoMaximo(melhoria, jogador));
+    return listarDoJogador(jogador).filter(
+      (melhoria) =>
+        !estaNoMaximo(melhoria, jogador) && jogador.nivel >= (melhoria.apareceNoNivel ?? 1),
+    );
   }
-  return listarDoJogador(jogador).filter(
-    ({ aindaTemEfeito }) => !aindaTemEfeito || aindaTemEfeito(jogador),
-  );
+  return listarDoJogador(jogador).filter((melhoria) => podePassarDoMaximo(melhoria, jogador));
+}
+
+/** Só importa depois que o limite acaba. */
+function podePassarDoMaximo({ nuncaPassaDoMaximo, maximoPorClasse, aindaTemEfeito }, jogador) {
+  if (nuncaPassaDoMaximo || maximoPorClasse?.[jogador.classe.id]) return false;
+  return !aindaTemEfeito || aindaTemEfeito(jogador);
 }
 
 /** Sorteia opções diferentes entre as que ainda podem evoluir. */

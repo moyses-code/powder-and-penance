@@ -7,12 +7,14 @@
 import { TIPO_DE_ATAQUE } from '../classes.js';
 import {
   ABERTURA_ENTRE_PROJETEIS,
+  ALERTA_DE_VIDA,
   ALTURA_ARENA,
   ARENA,
   EXPERIENCIA,
   JOGADOR,
   LARGURA_ARENA,
   PORTA,
+  ULTIMA_VELA,
 } from '../configuracao.js';
 import { MODO_DE_MIRA } from '../entrada.js';
 import { moverComColisao, temCaminhoLivre } from '../mapa.js';
@@ -43,6 +45,10 @@ export class Jogador {
     this.alcanceDoGolpe = classe.ataque.alcance ?? 0;
     this.aberturaDoGolpe = classe.ataque.abertura ?? 0;
     this.empurraoDoGolpe = classe.ataque.empurrao ?? 0;
+    // Para todas as classes (0 = ainda não tem a melhoria):
+    this.reducaoDeDano = 0; // 0.08 = recebe 8% menos
+    this.danoExtraEmPerigo = 0; // somado ao dano enquanto a vida está baixa
+    this.temUltimaVela = false; // volta a ser falso depois de usada
 
     this.vida = this.vidaMaxima;
     this.nivel = 1;
@@ -189,6 +195,11 @@ export class Jogador {
 
   /* ==================== ATAQUE ==================== */
 
+  /** Dano de um golpe ou tiro comum agora. As habilidades usam um múltiplo dele. */
+  calcularDano() {
+    return this.dano + (this.estaEmPerigo() ? this.danoExtraEmPerigo : 0);
+  }
+
   usaGolpe() {
     return this.classe.ataque.tipo === TIPO_DE_ATAQUE.GOLPE;
   }
@@ -206,12 +217,13 @@ export class Jogador {
   /** Atinge todos no arco à frente e derruba as setas que estiverem nele. */
   golpear(jogo) {
     this.iniciarMovimentoDoGolpe();
+    const dano = this.calcularDano();
 
     for (const inimigo of jogo.inimigos) {
       if (!inimigo.podeSerFerido()) continue;
       if (!this.alcancaComGolpe(inimigo) || !this.estaNoArcoDoGolpe(inimigo)) continue;
       const angulo = Math.atan2(inimigo.y - this.y, inimigo.x - this.x);
-      inimigo.receberDano(this.dano, angulo, jogo, this.empurraoDoGolpe);
+      inimigo.receberDano(dano, angulo, jogo, this.empurraoDoGolpe);
     }
 
     this.derrubarSetas(jogo, (seta) => this.alcancaComGolpe(seta) && this.estaNoArcoDoGolpe(seta));
@@ -249,6 +261,7 @@ export class Jogador {
 
   lancarProjeteis(jogo) {
     const { ataque } = this.classe;
+    const dano = this.calcularDano();
 
     // Com vários projéteis, abre um leque centralizado na mira.
     const aberturaTotal = ABERTURA_ENTRE_PROJETEIS * (this.quantidadeDeProjeteis - 1);
@@ -277,7 +290,7 @@ export class Jogador {
           raio: ataque.raio,
           raioDaExplosao: ataque.raioDaExplosao,
           aparencia: ataque.aparencia,
-          dano: this.dano,
+          dano,
           perfuracao: this.perfuracao,
           ricochetes: this.ricochetes,
           pertenceAoJogador: true,
@@ -296,14 +309,31 @@ export class Jogador {
     );
   }
 
+  /** Vida baixa: o mesmo limite que acende as bordas vermelhas da tela. */
+  estaEmPerigo() {
+    return this.vida <= this.vidaMaxima * ALERTA_DE_VIDA.vidaDeAviso;
+  }
+
   receberDano(quantidade, jogo) {
     if (this.estaProtegido()) return;
 
-    this.vida = Math.max(0, this.vida - quantidade);
+    const danoSofrido = Math.round(quantidade * (1 - this.reducaoDeDano));
+    this.vida = Math.max(0, this.vida - danoSofrido);
     this.tempoInvulneravel = JOGADOR.tempoInvulneravel;
     jogo.tremorDeTela = 0.2;
     jogo.tocarSom('jogadorFerido', { x: this.x });
     jogo.soltarParticulas(this.x, this.y, '#d0404a', 10);
+
+    if (this.vida === 0 && this.temUltimaVela) this.acenderUltimaVela(jogo);
+  }
+
+  /** Volta da morte, uma vez por partida, com um instante para sair do aperto. */
+  acenderUltimaVela(jogo) {
+    this.temUltimaVela = false;
+    this.vida = Math.round(this.vidaMaxima * ULTIMA_VELA.parteDaVida);
+    this.tempoInvulneravel = ULTIMA_VELA.tempoDeProtecao;
+    jogo.tocarSom('ultimaVela', { x: this.x });
+    jogo.soltarParticulas(this.x, this.y, '#ffd95a', 40);
   }
 
   curar(quantidade) {

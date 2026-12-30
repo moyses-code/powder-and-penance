@@ -6,7 +6,12 @@ import { CLASSES, calcularAlcance } from './classes.js';
 import { INIMIGOS, INIMIGOS_AVANCADOS } from './configuracao.js';
 import { criarRetrato, criarRetratoDoInimigo } from './desenho/sprites.js';
 import { ESTADO } from './jogo.js';
-import { contarForaDoMaximo, limiteFoiLiberado, listarBloqueadas } from './sistemas/melhorias.js';
+import {
+  contarForaDoMaximo,
+  limiteFoiLiberado,
+  listarBloqueadas,
+  obterNivelMaximo,
+} from './sistemas/melhorias.js';
 import { explicarTeclaOcupada, nomearTecla } from './teclas.js';
 
 const TECLAS_DE_CARTA = {
@@ -381,8 +386,9 @@ function descreverNivel(melhoria, jogador, semLimite) {
 
   const proximoNivel = jogador.obterNivelDaMelhoria(melhoria.id) + 1;
   if (semLimite) return `Nível ${proximoNivel}, sem limite`;
-  const chegaAoMaximo = proximoNivel === melhoria.nivelMaximo ? ' (MÁXIMO)' : '';
-  return `Nível ${proximoNivel} de ${melhoria.nivelMaximo}${chegaAoMaximo}`;
+  const nivelMaximo = obterNivelMaximo(melhoria, jogador);
+  const chegaAoMaximo = proximoNivel === nivelMaximo ? ' (MÁXIMO)' : '';
+  return `Nível ${proximoNivel} de ${nivelMaximo}${chegaAoMaximo}`;
 }
 
 /** Só mexe na página quando o texto muda, o que é bem mais leve. */

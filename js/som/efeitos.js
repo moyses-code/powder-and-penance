@@ -238,6 +238,26 @@ export const EFEITOS = {
     },
   },
 
+  /** Última vela: a chama reacende com um sopro e três sinos graves a sustentam. */
+  ultimaVela: {
+    volume: 0.45,
+    intervalo: 1,
+    eco: 0.7,
+    importante: true,
+    tocar(voz, { nota }) {
+      voz.ruido({ de: 200, ate: 1800, foco: 1.2, volume: 0.45, ataque: 0.12, duracao: 0.6 });
+      [0, 2, 4].forEach((grau, i) => {
+        voz.metal({
+          de: nota(grau, 1),
+          parciais: PARCIAIS.SINO,
+          volume: 0.4,
+          duracao: variar(2.2, 0.1),
+          atraso: 0.1 + i * 0.14,
+        });
+      });
+    },
+  },
+
   /** Classic: a corda gira no ar e sai. */
   laco: {
     volume: 0.44,
