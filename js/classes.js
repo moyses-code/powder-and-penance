@@ -30,7 +30,7 @@ export const CLASSES = [
     vida: 100,
     velocidade: 78,
     dano: 10,
-    ataquesPorSegundo: 2.6,
+    ataquesPorSegundo: 2.3,
     ataque: {
       tipo: TIPO_DE_ATAQUE.PROJETIL,
       aparencia: 'bala',
@@ -59,11 +59,11 @@ export const CLASSES = [
     descricao: 'Lento e resistente. Cada golpe acerta vários inimigos.',
     vida: 150,
     velocidade: 70,
-    dano: 28,
+    dano: 30,
     ataquesPorSegundo: 1.2,
     ataque: {
       tipo: TIPO_DE_ATAQUE.GOLPE,
-      alcance: 42,
+      alcance: 45,
       abertura: 2.6,
       empurrao: 130,
       duracaoDoMovimento: 0.24, // só visual: o dano é imediato
@@ -87,11 +87,11 @@ export const CLASSES = [
     descricao: 'O mais veloz. Golpes fracos, em sequência.',
     vida: 125,
     velocidade: 96,
-    dano: 13,
+    dano: 15,
     ataquesPorSegundo: 4,
     ataque: {
       tipo: TIPO_DE_ATAQUE.GOLPE,
-      alcance: 30,
+      alcance: 34,
       abertura: 1.7,
       empurrao: 85,
       duracaoDoMovimento: 0.16,
@@ -117,7 +117,7 @@ export const CLASSES = [
     descricao: 'Frágil. Lança magia lenta que explode em área.',
     vida: 80,
     velocidade: 74,
-    dano: 15,
+    dano: 14,
     ataquesPorSegundo: 1.3,
     ataque: {
       tipo: TIPO_DE_ATAQUE.PROJETIL,
@@ -126,7 +126,7 @@ export const CLASSES = [
       duracao: 1.8,
       raio: 4,
       perfuracao: 0,
-      raioDaExplosao: 28,
+      raioDaExplosao: 24,
       distanciaDaPonta: 16,
     },
     habilidade: {
