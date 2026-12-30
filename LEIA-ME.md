@@ -22,7 +22,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | Trocar a carta de classe | A e D, setas do teclado ou clique nas setas |
 | Começar com a classe da carta | Enter ou clique em Jogar |
 | Direção do Laço | Mouse ou setas (ou o movimento, se mudar em Configurações) |
-| Escolher melhoria | 1, 2, 3 ou clique |
+| Escolher melhoria ou trilha | 1, 2, 3 ou clique |
 | Pausar | P ou Esc |
 
 ## Onde fica cada coisa
@@ -30,6 +30,7 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | Arquivo | Responsabilidade |
 | --- | --- |
 | `js/classes.js` | As 5 classes: atributos, ataque básico e habilidade |
+| `js/trilhas.js` | As 3 trilhas da Classic: arma, números e melhorias retiradas |
 | `js/configuracao.js` | Números de inimigos, rodadas e experiência |
 | `js/principal.js` | Laço principal |
 | `js/jogo.js` | Estado da partida e ordem dos acontecimentos |
@@ -46,10 +47,12 @@ Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módul
 | `js/entidades/habilidades.js` | As 5 habilidades: laço, giro, passo relâmpago, buraco negro e chuva |
 | `js/sistemas/preferencias.js` | Escolhas da tela de configurações |
 | `js/sistemas/cargaDaHabilidade.js` | A barra que enche com os inimigos derrotados |
+| `js/entidades/efeitosDoTiro.js` | O que as melhorias das trilhas fazem quando um tiro acerta |
 | `js/entidades/zonas.js` | Brasas e ondas de choque no chão |
 | `js/entidades/quedas.js` | O tempo das animações de morte e dos braços que o Zumbi perde |
 | `js/entidades/` (demais) | Jogador, projéteis, essências e partículas |
-| `js/sistemas/` | Rodadas, porta, melhorias e recorde |
+| `js/sistemas/melhorias.js` | As melhorias gerais e das trilhas, o sorteio e o limite |
+| `js/sistemas/` (demais) | Rodadas, porta e recorde |
 | `js/som/efeitos.js` | A receita de cada som: armas, poderes, inimigos e menus |
 | `js/som/sonoplastia.js` | Decide o que soa e evita repetição e excesso |
 | `js/som/musica.js` | Compõe a música durante a partida |
@@ -82,17 +85,20 @@ O Carneiro do Sino se chama `sineiro` no código, porque substituiu o antigo Sin
 2. `principal.js`
 3. `jogo.js`
 4. `entidades/jogador.js`
-5. `entidades/habilidades.js`
-6. `entidades/inimigoBase.js` e `entidades/inimigos.js`
-7. `entidades/inimigosAvancados.js`
-8. `sistemas/rodadas.js`
-9. `desenho/materiais.js`, `desenho/escultor.js` e depois `desenho/comuns/penitente.js`
-10. `desenho/renderizador.js`, começando pela função `desenhar`
-11. `som/efeitos.js` e `som/sonoplastia.js`
+5. `trilhas.js`, `sistemas/melhorias.js` e `entidades/efeitosDoTiro.js`
+6. `entidades/habilidades.js`
+7. `entidades/inimigoBase.js` e `entidades/inimigos.js`
+8. `entidades/inimigosAvancados.js`
+9. `sistemas/rodadas.js`
+10. `desenho/materiais.js`, `desenho/escultor.js` e depois `desenho/comuns/penitente.js`
+11. `desenho/renderizador.js`, começando pela função `desenhar`
+12. `som/efeitos.js` e `som/sonoplastia.js`
 
 ## Primeiros experimentos
 
 - Em `classes.js`, mude `ataquesPorSegundo` da Classic para 10 e veja o efeito.
+- Em `trilhas.js`, mude `NIVEL_DA_TRILHA` para 2 e escolha a trilha logo no começo.
+- Em `trilhas.js`, mude `chumbosPorTiro` do Caçador de Feras para 12.
 - Em `configuracao.js`, mude `chanceDeAvancados` para 1 e `rodadaInicial` do Carrasco para 1.
 - Em `configuracao.js`, mude `vidaDeAviso`, em `ALERTA_DE_VIDA`, e veja as bordas vermelhas mais cedo ou mais tarde.
 - Em `configuracao.js`, mude `tempoComPoucos`, em `RESTOS`, para 5 e veja os restos se acumularem no chão.

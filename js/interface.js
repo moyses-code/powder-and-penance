@@ -6,7 +6,14 @@ import { CLASSES, calcularAlcance } from './classes.js';
 import { INIMIGOS, INIMIGOS_AVANCADOS } from './configuracao.js';
 import { criarRetrato, criarRetratoDoInimigo } from './desenho/sprites.js';
 import { ESTADO } from './jogo.js';
+import {
+  contarForaDoMaximo,
+  limiteFoiLiberado,
+  listarBloqueadas,
+  listarDaTrilha,
+} from './sistemas/melhorias.js';
 import { explicarTeclaOcupada, nomearTecla } from './teclas.js';
+import { listarTrilhas } from './trilhas.js';
 
 const TECLAS_DE_CARTA = {
   anterior: ['KeyA', 'ArrowLeft'],
@@ -28,12 +35,14 @@ export class Interface {
   constructor(jogo) {
     this.jogo = jogo;
     this.estadoMostrado = null;
+    this.opcoesMostradas = null; // melhorias que estão na tela
     this.indiceDaCarta = 0; // carta visível na escolha de classe
 
     this.telasPorEstado = {
       [ESTADO.MENU]: buscar('tela-menu'),
       [ESTADO.CLASSES]: buscar('tela-classes'),
       [ESTADO.MELHORIA]: buscar('tela-melhoria'),
+      [ESTADO.TRILHA]: buscar('tela-trilha'),
       [ESTADO.PAUSADO]: buscar('tela-pausa'),
       [ESTADO.FIM]: buscar('tela-fim'),
       [ESTADO.MANUAL]: buscar('tela-manual'),
@@ -53,7 +62,9 @@ export class Interface {
     // Um só ouvinte para todos os botões. Cartas têm som próprio, em outro lugar.
     document.addEventListener('click', ({ target }) => {
       const botao = target.closest('button');
-      const temSomProprio = botao?.matches('#carta-anterior, #proxima-carta, #opcoes-melhoria *');
+      const temSomProprio = botao?.matches(
+        '#carta-anterior, #proxima-carta, #opcoes-melhoria *, #opcoes-trilha *',
+      );
       if (botao && !temSomProprio) jogo.tocarSom('botao');
     });
 
@@ -113,6 +124,7 @@ export class Interface {
       if (!numero) return;
       const indice = Number(numero) - 1;
       if (jogo.estado === ESTADO.CLASSES) this.mostrarCarta(indice, indice - this.indiceDaCarta);
+      else if (jogo.estado === ESTADO.TRILHA) jogo.escolherTrilha(indice);
       else jogo.escolherMelhoria(indice);
     });
 
@@ -206,7 +218,9 @@ export class Interface {
   /** Chamado a cada quadro. */
   atualizar() {
     this.atualizarPainel();
-    if (this.jogo.estado !== this.estadoMostrado) this.trocarTela();
+    // Ao subir dois níveis seguidos o estado é o mesmo, mas as opções são outras.
+    const temNovasOpcoes = this.jogo.opcoesDeMelhoria !== this.opcoesMostradas;
+    if (this.jogo.estado !== this.estadoMostrado || temNovasOpcoes) this.trocarTela();
   }
 
   atualizarPainel() {
@@ -214,7 +228,7 @@ export class Interface {
     const experienciaNecessaria = jogador.obterExperienciaNecessaria();
 
     escrever('texto-vida', `${jogador.vida}/${jogador.vidaMaxima}`);
-    escrever('texto-classe', jogador.classe.nome);
+    escrever('texto-classe', nomearClasse(jogador));
     escrever('texto-nivel', jogador.nivel);
     escrever('texto-rodada', rodadas.numero);
     escrever('texto-inimigos', rodadas.contarRestantes(this.jogo));
@@ -249,6 +263,7 @@ export class Interface {
   trocarTela() {
     const { estado } = this.jogo;
     this.estadoMostrado = estado;
+    this.opcoesMostradas = this.jogo.opcoesDeMelhoria;
     if (this.esperandoTecla) this.pararDeEsperarTecla(); // saiu sem escolher
 
     for (const [estadoDaTela, tela] of Object.entries(this.telasPorEstado)) {
@@ -261,31 +276,88 @@ export class Interface {
     // Sem isto, Espaço clicaria de novo no último botão usado, como o Pausar.
     if (estado === ESTADO.JOGANDO) document.activeElement?.blur();
     if (estado === ESTADO.MELHORIA) this.montarOpcoesDeMelhoria();
+    if (estado === ESTADO.TRILHA) this.montarOpcoesDeTrilha();
     if (estado === ESTADO.FIM) this.montarResumo();
   }
 
   montarOpcoesDeMelhoria() {
     const { jogador, opcoesDeMelhoria } = this.jogo;
+    const semLimite = limiteFoiLiberado(jogador);
 
     const cartas = opcoesDeMelhoria.map((melhoria, indice) => {
       const carta = document.createElement('button');
       carta.className = 'carta';
 
-      const proximoNivel = jogador.obterNivelDaMelhoria(melhoria.id) + 1;
-      const textoDoNivel = Number.isFinite(melhoria.nivelMaximo)
-        ? `Nível ${proximoNivel} de ${melhoria.nivelMaximo}`
-        : 'Uso imediato';
-
       carta.append(
         criarElemento('b', `${indice + 1}. ${melhoria.nome}`),
         criarElemento('span', melhoria.descricao),
-        criarElemento('small', textoDoNivel),
+        criarElemento('small', descreverNivel(melhoria, jogador, semLimite)),
       );
       carta.addEventListener('click', () => this.jogo.escolherMelhoria(indice));
       return carta;
     });
 
     buscar('opcoes-melhoria').replaceChildren(...cartas);
+    this.montarBloqueadas(jogador);
+    buscar('aviso-sem-limite').hidden = !semLimite;
+  }
+
+  /** As que estão no máximo aparecem à parte, sem ocupar uma das 3 opções. */
+  montarBloqueadas(jogador) {
+    const bloqueadas = listarBloqueadas(jogador);
+    const faltam = contarForaDoMaximo(jogador);
+    const quantasFaltam = faltam === 1 ? 'Falta 1' : `Faltam ${faltam}`;
+
+    const itens = bloqueadas.map((melhoria) => {
+      const item = document.createElement('li');
+      item.tabIndex = 0; // o aviso também abre para quem navega com Tab
+
+      const aviso = criarElemento(
+        'span',
+        `Só poderá subir de novo quando todas as outras melhorias também estiverem no máximo. ${quantasFaltam}.`,
+      );
+      aviso.className = 'aviso-do-maximo';
+      aviso.id = `aviso-${melhoria.id}`;
+      aviso.setAttribute('role', 'tooltip');
+      item.setAttribute('aria-describedby', aviso.id);
+
+      item.append(criarElemento('b', melhoria.nome), criarElemento('small', 'MÁXIMO'), aviso);
+      return item;
+    });
+
+    buscar('melhorias-no-maximo').replaceChildren(...itens);
+    buscar('area-das-bloqueadas').hidden = itens.length === 0;
+  }
+
+  /** Uma carta para cada trilha, com as melhorias que ela libera. */
+  montarOpcoesDeTrilha() {
+    const { classe } = this.jogo.jogador;
+
+    const cartas = listarTrilhas(classe).map((trilha, indice) => {
+      const carta = document.createElement('button');
+      carta.className = 'carta carta-de-trilha';
+
+      const melhorias = document.createElement('ul');
+      melhorias.append(
+        ...listarDaTrilha(trilha).map(({ nome, descricao }) => {
+          const item = document.createElement('li');
+          item.append(criarElemento('strong', nome), criarElemento('span', descricao));
+          return item;
+        }),
+      );
+
+      carta.append(
+        criarRetrato(classe.id, trilha),
+        criarElemento('b', `${indice + 1}. ${trilha.nome}`),
+        criarElemento('small', trilha.arma),
+        criarElemento('span', trilha.descricao),
+        melhorias,
+      );
+      carta.addEventListener('click', () => this.jogo.escolherTrilha(indice));
+      return carta;
+    });
+
+    buscar('opcoes-trilha').replaceChildren(...cartas);
   }
 
   montarResumo() {
@@ -293,7 +365,7 @@ export class Interface {
     const textoDoRecorde = bateuRecorde ? 'Novo recorde!' : `Seu recorde é ${recorde}.`;
     escrever(
       'resumo-partida',
-      `Classe: ${jogador.classe.nome}. Rodadas vencidas: ${rodadas.vencidas}. Nível alcançado: ${jogador.nivel}. ${textoDoRecorde}`,
+      `Classe: ${nomearClasse(jogador)}. Rodadas vencidas: ${rodadas.vencidas}. Nível alcançado: ${jogador.nivel}. ${textoDoRecorde}`,
     );
   }
 
@@ -344,6 +416,20 @@ export class Interface {
 
 function aoClicar(id, executar) {
   buscar(id).addEventListener('click', executar);
+}
+
+/** "Classic" ou, depois da escolha, "Classic, Pistoleiro". */
+function nomearClasse({ classe, trilha }) {
+  return trilha ? `${classe.nome}, ${trilha.nome}` : classe.nome;
+}
+
+function descreverNivel(melhoria, jogador, semLimite) {
+  if (!Number.isFinite(melhoria.nivelMaximo)) return 'Uso imediato'; // Água benta
+
+  const proximoNivel = jogador.obterNivelDaMelhoria(melhoria.id) + 1;
+  if (semLimite) return `Nível ${proximoNivel}, sem limite`;
+  const chegaAoMaximo = proximoNivel === melhoria.nivelMaximo ? ' (MÁXIMO)' : '';
+  return `Nível ${proximoNivel} de ${melhoria.nivelMaximo}${chegaAoMaximo}`;
 }
 
 /** Só mexe na página quando o texto muda, o que é bem mais leve. */

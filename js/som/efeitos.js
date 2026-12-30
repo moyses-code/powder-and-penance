@@ -3,7 +3,7 @@
  *
  * Cada item tem:
  *   volume     de 0 a 1. Quanto mais frequente o som, mais baixo. Pode ser um
- *              valor por classe.
+ *              valor por arma.
  *   intervalo  tempo mínimo, em segundos, entre dois iguais
  *   eco        quanto do salão de pedra se ouve (padrão: 0.15)
  *   importante a música se afasta para ele aparecer
@@ -11,7 +11,7 @@
  *                voz    as peças do som (ver voz.js)
  *                versao número de 0 a 2, nunca igual ao da vez anterior
  *                nota   função que dá uma nota afinada com a música do momento
- *                dados  o que o jogo informou (classe, posição...)
+ *                dados  o que o jogo informou (arma, posição...)
  *
  * Para o jogo não enjoar, nenhuma receita usa valores fixos: variar() muda
  * altura, duração e timbre a cada vez, e "versao" troca parte da receita.
@@ -21,7 +21,7 @@ import { PARCIAIS, variar } from './voz.js';
 
 /* ==================== ARMAS ==================== */
 
-/** Som do ataque básico, pelo "id" da classe. */
+/** Som do ataque básico, pelo "id" da classe ou pelo "idDaArma" da trilha. */
 const ARMAS = {
   /** Revólver abafado: mais pancada do que estalo, porque se ouve o tempo todo. */
   classic(voz, versao) {
@@ -32,6 +32,21 @@ const ARMAS = {
     // O tambor da arma girando, só em parte dos tiros.
     if (versao === 1)
       voz.metal({ de: variar(1250, 0.1), volume: 0.05, duracao: 0.06, atraso: 0.1 });
+  },
+
+  /** Metralhadora: batida curta e abafada, sem agudo, porque se repete muito. */
+  metralhadora(voz, versao) {
+    const corpo = variar([128, 142, 118][versao], 0.08);
+    voz.tom({ de: corpo, ate: 58, volume: 0.6, duracao: variar(0.06, 0.15) });
+    voz.ruido({ de: variar(900, 0.2), ate: 260, filtro: 'lowpass', volume: 0.45, duracao: 0.05 });
+  },
+
+  /** Doze: estouro grave e longo, com a pancada mais baixa que a do revólver. */
+  doze(voz, versao) {
+    const corpo = variar([104, 116, 94][versao], 0.06);
+    voz.tom({ de: corpo, ate: 36, volume: 0.9, duracao: variar(0.24, 0.12) });
+    voz.ruido({ de: variar(1300, 0.2), ate: 200, filtro: 'lowpass', volume: 0.7, duracao: 0.16 });
+    voz.ruido({ de: variar(520, 0.2), ate: 140, volume: 0.3, duracao: variar(0.36, 0.2) });
   },
 
   /**
@@ -122,6 +137,13 @@ const ACERTOS = {
     voz.ruido({ de: variar(620, 0.2), ate: 200, filtro: 'lowpass', volume: 0.6, duracao: 0.07 });
     voz.tom({ de: variar(170, 0.12), ate: 80, volume: 0.35, duracao: 0.07 });
   },
+  metralhadora(voz) {
+    voz.ruido({ de: variar(520, 0.2), ate: 180, filtro: 'lowpass', volume: 0.55, duracao: 0.05 });
+  },
+  doze(voz) {
+    voz.ruido({ de: variar(560, 0.2), ate: 150, filtro: 'lowpass', volume: 0.7, duracao: 0.1 });
+    voz.tom({ de: variar(130, 0.12), ate: 58, volume: 0.45, duracao: 0.1 });
+  },
   berserk(voz) {
     voz.ruido({ de: variar(900, 0.2), ate: 160, filtro: 'lowpass', volume: 0.75, duracao: 0.13 });
     voz.tom({ de: variar(120, 0.1), ate: 50, volume: 0.6, duracao: 0.16 });
@@ -142,16 +164,32 @@ const ACERTOS = {
 
 export const EFEITOS = {
   ataque: {
-    volume: { classic: 0.45, berserk: 0.28, martialArtist: 0.39, mage: 0.22, archer: 0.18 },
+    volume: {
+      classic: 0.45,
+      metralhadora: 0.26,
+      doze: 0.5,
+      berserk: 0.28,
+      martialArtist: 0.39,
+      mage: 0.22,
+      archer: 0.18,
+    },
     intervalo: 0.05,
-    tocar: (voz, { versao, nota, dados }) => ARMAS[dados.classe](voz, versao, nota),
+    tocar: (voz, { versao, nota, dados }) => ARMAS[dados.arma](voz, versao, nota),
   },
 
   acerto: {
-    volume: { classic: 0.45, berserk: 0.37, martialArtist: 0.27, mage: 0, archer: 0.34 },
+    volume: {
+      classic: 0.45,
+      metralhadora: 0.24,
+      doze: 0.42,
+      berserk: 0.37,
+      martialArtist: 0.27,
+      mage: 0,
+      archer: 0.34,
+    },
     intervalo: 0.06,
     eco: 0.08,
-    tocar: (voz, { versao, dados }) => ACERTOS[dados.classe](voz, versao),
+    tocar: (voz, { versao, dados }) => ACERTOS[dados.arma](voz, versao),
   },
 
   tiroNaParede: {

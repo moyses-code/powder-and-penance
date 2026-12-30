@@ -3,6 +3,7 @@
  */
 
 import { pontoEstaEmParede } from '../mapa.js';
+import { acertarComTiro } from './efeitosDoTiro.js';
 
 export class Projetil {
   constructor({
@@ -18,6 +19,8 @@ export class Projetil {
     ricochetes = 0,
     raioDaExplosao = 0,
     aparencia = 'seta',
+    empurrao,
+    mao = null,
   }) {
     this.x = x;
     this.y = y;
@@ -31,6 +34,8 @@ export class Projetil {
     this.ricochetes = ricochetes;
     this.raioDaExplosao = raioDaExplosao; // 0 = não explode
     this.aparencia = aparencia; // escolhe o desenho no renderizador
+    this.empurrao = empurrao; // sem valor = o empurrão padrão (ver inimigoBase.js)
+    this.mao = mao; // 'direita' ou 'esquerda', só para as duas pistolas do Pistoleiro
 
     this.ativo = true;
     // Sem esta lista, um tiro perfurante feriria o mesmo inimigo a cada passo.
@@ -99,7 +104,7 @@ export class Projetil {
         inimigo.ativo && inimigo.podeSerFerido() && !this.inimigosAtingidos.has(inimigo);
       if (!podeAcertar || !this.encostaEm(inimigo)) continue;
 
-      inimigo.receberDano(this.dano, this.obterAngulo(), jogo);
+      acertarComTiro(this, inimigo, jogo);
       this.inimigosAtingidos.add(inimigo);
       if (this.raioDaExplosao > 0) this.explodir(jogo);
 

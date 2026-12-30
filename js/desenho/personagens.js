@@ -592,6 +592,49 @@ export const DESENHOS_DAS_ARMAS = {
       pintar(contexto, OURO, 11, 12, 4, 1); // gatilho
     },
   },
+  // Artilheiro: três canos de latão presos por anéis, com a manivela do lado
+  metralhadora: {
+    largura: 46,
+    altura: 24,
+    cabo: { x: 9, y: 11 },
+    desenhar(contexto) {
+      formar(contexto, '#7a4a2c', [
+        [2, 8],
+        [10, 7],
+        [10, 13],
+        [6, 20],
+        [1, 18],
+      ]);
+      pintar(contexto, '#6b727b', 9, 5, 12, 11); // caixa
+      pintar(contexto, OURO, 9, 5, 12, 2);
+      for (const y of [5, 9, 13]) pintar(contexto, '#aab1b8', 21, y, 22, 3); // canos
+      for (const y of [8, 12]) pintar(contexto, '#3d434b', 21, y, 21, 1);
+      for (const x of [25, 37]) pintar(contexto, OURO, x, 4, 3, 13); // anéis
+      pintar(contexto, '#3d434b', 14, 16, 2, 5); // manivela
+      pintar(contexto, VERMELHO, 12, 20, 6, 3);
+    },
+  },
+  // Caçador de Feras: espingarda de cano duplo com coronha de madeira
+  doze: {
+    largura: 46,
+    altura: 18,
+    cabo: { x: 13, y: 9 },
+    desenhar(contexto) {
+      formar(contexto, '#7a4a2c', [
+        [1, 7],
+        [15, 5],
+        [16, 11],
+        [9, 12],
+        [2, 16],
+      ]);
+      pintar(contexto, '#5a3520', 20, 10, 11, 3); // apoio da outra mão
+      pintar(contexto, '#aab1b8', 15, 4, 29, 3); // cano de cima
+      pintar(contexto, '#7d858e', 15, 7, 29, 3); // cano de baixo
+      pintar(contexto, '#3d434b', 14, 4, 5, 7);
+      pintar(contexto, VERMELHO, 21, 4, 3, 6); // tira de pano
+      pintar(contexto, OURO, 15, 12, 4, 1); // gatilho
+    },
+  },
   berserk: {
     largura: 66,
     altura: 42,

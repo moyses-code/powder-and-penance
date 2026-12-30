@@ -482,6 +482,105 @@ kbd {
   font-size: 17px;
 }
 
+/* --- Melhorias no máximo: bloqueadas, com um aviso ao passar o mouse --- */
+.bloqueadas {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--osso-apagado);
+}
+
+.bloqueadas ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bloqueadas li {
+  position: relative; /* o aviso se posiciona a partir daqui */
+  padding: 8px 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  border: 2px solid #4a524a;
+  background: #20261f;
+  cursor: not-allowed;
+}
+
+.bloqueadas li:hover,
+.bloqueadas li:focus-visible {
+  border-color: var(--ouro);
+  outline: none;
+}
+
+.bloqueadas b {
+  font-weight: 600;
+}
+
+.bloqueadas small {
+  color: var(--ouro);
+  font-size: 16px;
+}
+
+.aviso-do-maximo {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 1;
+  width: 290px;
+  padding: 12px 14px;
+  transform: translateX(-50%);
+  border: 2px solid var(--ouro);
+  background: #0d110f;
+  color: var(--osso);
+  font-size: 18px;
+  line-height: 1.3;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.bloqueadas li:hover .aviso-do-maximo,
+.bloqueadas li:focus-visible .aviso-do-maximo {
+  visibility: visible;
+}
+
+/* --- Cartas de trilha: a arma no alto e as melhorias embaixo --- */
+#tela-trilha .conteudo {
+  max-width: 1040px;
+}
+
+.carta-de-trilha canvas {
+  width: 176px; /* 2x o tamanho original de 88 pixels */
+  max-width: 100%;
+  margin: 0 auto;
+  image-rendering: pixelated;
+}
+
+.carta-de-trilha ul {
+  margin: 6px 0 0;
+  padding: 12px 0 0;
+  border-top: 2px solid var(--pedra-clara);
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  font-size: 17px;
+}
+
+.carta-de-trilha li {
+  display: grid;
+}
+
+.carta-de-trilha strong {
+  color: var(--ouro);
+  font-weight: 600;
+}
+
 /* --- Configurações: tecla do poder --- */
 .linha-de-tecla {
   display: flex;
@@ -681,6 +780,18 @@ kbd {
 @media (max-height: 820px) {
   .carta-de-classe canvas {
     width: 176px; /* 2x */
+  }
+
+  .carta-de-trilha canvas {
+    width: 88px; /* 1x */
+  }
+
+  .carta-de-trilha {
+    padding-block: 12px;
+  }
+
+  #tela-trilha .conteudo {
+    gap: 12px;
   }
 }
 

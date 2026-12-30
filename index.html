@@ -113,8 +113,8 @@
         </div>
         <div>
           <div class="grupo-de-teclas"><div class="fileira"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div></div>
-          <b>Escolher melhoria</b>
-          <span>Ao subir de nível.</span>
+          <b>Escolher melhoria ou trilha</b>
+          <span>Ao subir de nível. No nível 5, a Classic escolhe a trilha.</span>
         </div>
         <div>
           <div class="grupo-de-teclas"><div class="fileira"><kbd>P</kbd> <kbd>Esc</kbd></div></div>
@@ -185,6 +185,22 @@
       <h2>Subiu de nível</h2>
       <p>Escolha uma melhoria com o mouse ou com as teclas 1, 2 e 3.</p>
       <div id="opcoes-melhoria" class="opcoes"></div>
+      <p id="aviso-sem-limite" hidden>Todas chegaram ao máximo. O limite acabou.</p>
+      <!-- Preenchido por interface.js: as que já não podem subir -->
+      <div id="area-das-bloqueadas" class="bloqueadas" hidden>
+        <p>No máximo</p>
+        <ul id="melhorias-no-maximo"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TELA: escolha de trilha (nível 5, só para classes com trilhas) ===== -->
+  <section id="tela-trilha" class="tela" hidden>
+    <div class="conteudo">
+      <h2>Escolha sua trilha</h2>
+      <p>Ela vale até o fim da partida. Escolha com o mouse ou com 1, 2 e 3.</p>
+      <!-- Preenchido por interface.js com os dados de trilhas.js -->
+      <div id="opcoes-trilha" class="opcoes"></div>
     </div>
   </section>
 
